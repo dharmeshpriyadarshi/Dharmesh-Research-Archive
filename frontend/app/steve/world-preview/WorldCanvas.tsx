@@ -1,7 +1,7 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useRef, type ComponentRef } from "react";
-import { Canvas, type ThreeEvent, useThree } from "@react-three/fiber";
+import { Suspense, useEffect, useMemo, useRef, type ComponentRef, type RefObject } from "react";
+import { Canvas, type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import StevePlacement from "./StevePlacement";
 import {
@@ -41,14 +41,16 @@ const CUTOUT_MATERIAL_NAMES = new Set([
   "vine",
 ]);
 
-type CameraMode = "world" | "steve";
+type CameraMode = "world" | "steve" | "follow";
 
 function PreviewCamera({
   mode,
   selected,
+  playerRef,
 }: {
   mode: CameraMode;
   selected: SurfaceSample | null;
+  playerRef: RefObject<THREE.Group | null>;
 }) {
   const { camera } = useThree();
   const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null);
@@ -61,10 +63,35 @@ function PreviewCamera({
   } | null>(null);
 
   const wasFocused = useRef(false);
+  const followTarget = useMemo(() => new THREE.Vector3(), []);
+  const followGoal = useMemo(() => new THREE.Vector3(), []);
 
   useEffect(() => {
     const controls = controlsRef.current;
     if (!controls) return;
+
+    if (mode === "follow" && selected) {
+      if (!wasFocused.current) {
+        savedWorldView.current = {
+          position: camera.position.clone(),
+          target: controls.target.clone(),
+          near: camera instanceof THREE.PerspectiveCamera
+            ? camera.near
+            : null,
+          far: camera instanceof THREE.PerspectiveCamera
+            ? camera.far
+            : null,
+        };
+      }
+
+      if (camera instanceof THREE.PerspectiveCamera) {
+        camera.near = 0.05;
+        camera.updateProjectionMatrix();
+      }
+
+      wasFocused.current = true;
+      return;
+    }
 
     if (mode === "steve" && selected) {
       if (!wasFocused.current) {
@@ -134,10 +161,46 @@ function PreviewCamera({
     wasFocused.current = false;
   }, [camera, mode, selected]);
 
+  useFrame((_, elapsed) => {
+    if (mode !== "follow" || !playerRef.current) return;
+
+    const delta = Math.min(elapsed, 0.05);
+
+    playerRef.current.getWorldPosition(followTarget);
+    followTarget.y += 1.0;
+
+    // Reused HouseScene orbit parameters.
+    const yaw = playerRef.current.rotation.y + Math.PI;
+    const pitch = 0.48;
+    const distance = 3.3;
+
+    const horizontal = Math.cos(pitch) * distance;
+
+    followGoal.set(
+      followTarget.x + Math.sin(yaw) * horizontal,
+      followTarget.y + Math.sin(pitch) * distance,
+      followTarget.z + Math.cos(yaw) * horizontal
+    );
+
+    camera.position.lerp(
+      followGoal,
+      1 - Math.exp(-7 * delta)
+    );
+
+    // OrbitControls is disabled in Follow mode, but
+    // keep its target synchronized for mode switching.
+    if (controlsRef.current) {
+      controlsRef.current.target.copy(followTarget);
+    }
+
+    camera.lookAt(followTarget);
+  });
+
   return (
     <OrbitControls
       ref={controlsRef}
       makeDefault
+      enabled={mode !== "follow"}
       enableDamping
       enablePan
       enableZoom
@@ -255,6 +318,8 @@ export default function WorldCanvas({
   selected: SurfaceSample | null;
   cameraMode: CameraMode;
 }) {
+  const playerRef = useRef<THREE.Group>(null);
+
   return (
     <Canvas
       camera={{
@@ -277,6 +342,7 @@ export default function WorldCanvas({
       <PreviewCamera
         mode={cameraMode}
         selected={selected}
+        playerRef={playerRef}
       />
 
       <Suspense fallback={null}>
@@ -296,7 +362,7 @@ export default function WorldCanvas({
       </Suspense>
 
       {orientation === "source" && selected && (
-        <group position={selected.world}>
+        <group ref={playerRef} position={selected.world}>
           <Suspense fallback={null}>
             <StevePlacement />
           </Suspense>

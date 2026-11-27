@@ -26,7 +26,7 @@ export default function WorldPreview() {
   const [surfaceSample, setSurfaceSample] =
     useState<SurfaceSample | null>(null);
   const [cameraMode, setCameraMode] =
-    useState<"world" | "steve">("world");
+    useState<"world" | "steve" | "follow">("world");
 
   const onReady = useCallback(() => {
     setReady(true);
@@ -159,6 +159,20 @@ export default function WorldPreview() {
               }
             >
               Focus Steve
+            </button>
+
+            <button
+              type="button"
+              aria-pressed={cameraMode === "follow"}
+              disabled={orientation !== "source" || !surfaceSample}
+              onClick={() => setCameraMode("follow")}
+              className={
+                cameraMode === "follow"
+                  ? "min-h-11 border border-white bg-white px-3 font-mono text-xs text-black"
+                  : "min-h-11 border border-neutral-500 px-3 font-mono text-xs text-white hover:bg-neutral-700 focus-visible:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
+              }
+            >
+              Follow Camera
             </button>
           </div>
 
