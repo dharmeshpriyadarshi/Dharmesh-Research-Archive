@@ -25,6 +25,8 @@ export default function WorldPreview() {
   >("source");
   const [surfaceSample, setSurfaceSample] =
     useState<SurfaceSample | null>(null);
+  const [cameraMode, setCameraMode] =
+    useState<"world" | "steve">("world");
 
   const onReady = useCallback(() => {
     setReady(true);
@@ -83,6 +85,7 @@ export default function WorldPreview() {
             orientation={orientation}
             onSurfaceSample={setSurfaceSample}
             selected={surfaceSample}
+            cameraMode={cameraMode}
           />
 
           <div
@@ -96,6 +99,7 @@ export default function WorldPreview() {
               onClick={() => {
                 setOrientation("source");
                 setSurfaceSample(null);
+                setCameraMode("world");
               }}
               className={
                 orientation === "source"
@@ -112,6 +116,7 @@ export default function WorldPreview() {
               onClick={() => {
                 setOrientation("upright");
                 setSurfaceSample(null);
+                setCameraMode("world");
               }}
               className={
                 orientation === "upright"
@@ -120,6 +125,40 @@ export default function WorldPreview() {
               }
             >
               Upright Test
+            </button>
+          </div>
+
+          <div
+            role="group"
+            aria-label="Preview camera mode"
+            className="absolute left-3 top-20 z-10 flex gap-2 border border-neutral-500 bg-black/90 p-2"
+          >
+            <button
+              type="button"
+              aria-pressed={cameraMode === "world"}
+              onClick={() => setCameraMode("world")}
+              className={
+                cameraMode === "world"
+                  ? "min-h-11 border border-white bg-white px-3 font-mono text-xs text-black"
+                  : "min-h-11 border border-neutral-500 px-3 font-mono text-xs text-white hover:bg-neutral-700 focus-visible:bg-neutral-700"
+              }
+            >
+              World View
+            </button>
+
+            <button
+              type="button"
+              aria-pressed={cameraMode === "steve"}
+              disabled={orientation !== "source" || !surfaceSample}
+              title="Shift-click the terrain first to select Steve's position"
+              onClick={() => setCameraMode("steve")}
+              className={
+                cameraMode === "steve"
+                  ? "min-h-11 border border-white bg-white px-3 font-mono text-xs text-black"
+                  : "min-h-11 border border-neutral-500 px-3 font-mono text-xs text-white hover:bg-neutral-700 focus-visible:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
+              }
+            >
+              Focus Steve
             </button>
           </div>
 
@@ -180,6 +219,7 @@ export default function WorldPreview() {
             onClick={() => {
               setEntered(false);
               setReady(false);
+              setCameraMode("world");
             }}
             className="absolute right-3 top-3 min-h-11 cursor-pointer border border-neutral-500 bg-black/85 px-4 font-mono text-xs text-white hover:bg-neutral-800"
           >

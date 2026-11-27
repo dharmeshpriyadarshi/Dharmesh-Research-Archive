@@ -1,7 +1,7 @@
 "use client";
 
-import { Suspense, useEffect, useMemo } from "react";
-import { Canvas, type ThreeEvent } from "@react-three/fiber";
+import { Suspense, useEffect, useMemo, useRef, type ComponentRef } from "react";
+import { Canvas, type ThreeEvent, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import StevePlacement from "./StevePlacement";
 import {
@@ -40,6 +40,112 @@ const CUTOUT_MATERIAL_NAMES = new Set([
   "tall_grass_top",
   "vine",
 ]);
+
+type CameraMode = "world" | "steve";
+
+function PreviewCamera({
+  mode,
+  selected,
+}: {
+  mode: CameraMode;
+  selected: SurfaceSample | null;
+}) {
+  const { camera } = useThree();
+  const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null);
+
+  const savedWorldView = useRef<{
+    position: THREE.Vector3;
+    target: THREE.Vector3;
+    near: number | null;
+    far: number | null;
+  } | null>(null);
+
+  const wasFocused = useRef(false);
+
+  useEffect(() => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+
+    if (mode === "steve" && selected) {
+      if (!wasFocused.current) {
+        savedWorldView.current = {
+          position: camera.position.clone(),
+          target: controls.target.clone(),
+          near: camera instanceof THREE.PerspectiveCamera
+            ? camera.near
+            : null,
+          far: camera instanceof THREE.PerspectiveCamera
+            ? camera.far
+            : null,
+        };
+      }
+
+      const focus = new THREE.Vector3(
+        ...selected.world
+      ).add(new THREE.Vector3(0, 1.05, 0));
+
+      // Retain the current viewing direction while
+      // moving the camera target from the world to Steve.
+      const direction = camera.position
+        .clone()
+        .sub(controls.target);
+
+      if (direction.lengthSq() < 0.001) {
+        direction.set(1, 0.4, 1);
+      }
+
+      direction.normalize();
+
+      camera.position
+        .copy(focus)
+        .addScaledVector(direction, 4.2);
+
+      if (camera instanceof THREE.PerspectiveCamera) {
+        camera.near = 0.05;
+        camera.updateProjectionMatrix();
+      }
+
+      controls.target.copy(focus);
+      controls.update();
+      wasFocused.current = true;
+      return;
+    }
+
+    // Return to the world camera saved before focusing.
+    if (wasFocused.current && savedWorldView.current) {
+      const saved = savedWorldView.current;
+
+      camera.position.copy(saved.position);
+      controls.target.copy(saved.target);
+
+      if (
+        camera instanceof THREE.PerspectiveCamera &&
+        saved.near !== null &&
+        saved.far !== null
+      ) {
+        camera.near = saved.near;
+        camera.far = saved.far;
+        camera.updateProjectionMatrix();
+      }
+
+      controls.update();
+    }
+
+    wasFocused.current = false;
+  }, [camera, mode, selected]);
+
+  return (
+    <OrbitControls
+      ref={controlsRef}
+      makeDefault
+      enableDamping
+      enablePan
+      enableZoom
+      minDistance={mode === "steve" ? 1.2 : 2}
+      maxDistance={mode === "steve" ? 16 : 500}
+    />
+  );
+}
 
 function WorldModel({
   onReady,
@@ -141,11 +247,13 @@ export default function WorldCanvas({
   orientation,
   onSurfaceSample,
   selected,
+  cameraMode,
 }: {
   onReady: () => void;
   orientation: "source" | "upright";
   onSurfaceSample: (sample: SurfaceSample) => void;
   selected: SurfaceSample | null;
+  cameraMode: CameraMode;
 }) {
   return (
     <Canvas
@@ -166,21 +274,17 @@ export default function WorldCanvas({
         intensity={2}
       />
 
-      <OrbitControls
-        makeDefault
-        enableDamping
-        enablePan
-        enableZoom
-        minDistance={2}
-        maxDistance={500}
+      <PreviewCamera
+        mode={cameraMode}
+        selected={selected}
       />
 
       <Suspense fallback={null}>
         <Bounds
           key={orientation}
-          fit
-          clip
-          observe
+          fit={cameraMode === "world"}
+          clip={cameraMode === "world"}
+          observe={cameraMode === "world"}
           margin={1.25}
         >
           <WorldModel
