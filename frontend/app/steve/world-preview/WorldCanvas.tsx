@@ -163,7 +163,7 @@ function PreviewCamera({
     }
 
     wasFocused.current = false;
-  }, [camera, mode, selected]);
+  }, [camera, mode, selected, playerRef]);
 
   useFrame((_, elapsed) => {
     if (mode !== "follow" || !playerRef.current) return;
