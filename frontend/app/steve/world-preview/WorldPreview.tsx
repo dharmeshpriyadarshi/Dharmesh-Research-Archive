@@ -172,7 +172,7 @@ export default function WorldPreview() {
                   : "min-h-11 border border-neutral-500 px-3 font-mono text-xs text-white hover:bg-neutral-700 focus-visible:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
               }
             >
-              Follow Camera
+              Play / Follow
             </button>
           </div>
 
@@ -219,7 +219,9 @@ export default function WorldPreview() {
 
           <div className="pointer-events-none absolute bottom-3 left-3 bg-black/80 px-3 py-2 font-mono text-xs text-white">
             <span className="block">
-              Drag: rotate | Scroll: zoom | Right-drag: pan
+              {cameraMode === "follow"
+                ? "WASD / Arrows: walk | Esc: use other camera modes"
+                : "Drag: rotate | Scroll: zoom | Right-drag: pan"}
             </span>
             <span className="mt-1 block text-neutral-300">
               {orientation === "source"

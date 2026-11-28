@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -9,7 +9,11 @@ import { clone as cloneSkeleton } from "three/examples/jsm/utils/SkeletonUtils.j
 const STEVE_URL = "/models/custom_steve.glb";
 const PLAYER_HEIGHT = 1.8;
 
-export default function StevePlacement() {
+export default function StevePlacement({
+  motion,
+}: {
+  motion: { moving: boolean };
+}) {
   const { scene } = useGLTF(STEVE_URL);
 
   const avatar = useMemo(() => {
@@ -42,8 +46,10 @@ export default function StevePlacement() {
     const head = copy.getObjectByName("Head");
     const leftArm = copy.getObjectByName("LeftArm");
     const rightArm = copy.getObjectByName("RightArm");
+    const leftLeg = copy.getObjectByName("LeftLeg");
+    const rightLeg = copy.getObjectByName("RightLeg");
 
-    if (!head || !leftArm || !rightArm) {
+    if (!head || !leftArm || !rightArm || !leftLeg || !rightLeg) {
       throw new Error(
         "Custom Steve animation nodes are missing."
       );
@@ -53,33 +59,187 @@ export default function StevePlacement() {
       head,
       leftArm,
       rightArm,
+      leftLeg,
+      rightLeg,
       headBaseY: head.rotation.y,
       headBaseZ: head.rotation.z,
       leftArmBaseX: leftArm.rotation.x,
       rightArmBaseX: rightArm.rotation.x,
+      leftLegBaseX: leftLeg.rotation.x,
+      rightLegBaseX: rightLeg.rotation.x,
     };
 
     return { copy, scale, offset, idle };
   }, [scene]);
 
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime;
+  // TASK 17.4.2: event-based idle gestures.
+  // Only one idle gesture runs at once; locomotion always takes priority.
+  const walkPhase = useRef(0);
+  const walkBlend = useRef(0);
+  const wasWalking = useRef(false);
+
+  type Gesture = "glance" | "arm" | "posture";
+  const randomBetween = (min: number, max: number) =>
+    min + Math.random() * (max - min);
+  const nextTimes = () => ({
+    glance: randomBetween(4, 9),
+    arm: randomBetween(6, 12),
+    posture: randomBetween(8, 15),
+  });
+
+  const gesture = useRef({
+    kind: null as Gesture | null,
+    elapsed: 0,
+    duration: 1,
+    cooldown: 0,
+    due: nextTimes(),
+    headYaw: 0,
+    headRoll: 0,
+    leftArm: 0,
+    rightArm: 0,
+    leftLeg: 0,
+    rightLeg: 0,
+  });
+
+  useFrame((_, frameDelta) => {
+    const delta = Math.min(Math.max(frameDelta, 0), 0.05);
     const idle = avatar.idle;
+    const state = gesture.current;
+    const walking = motion.moving;
 
-    // Preserve original rotations and animate relative to them.
-    idle.head.rotation.y =
-      idle.headBaseY + Math.sin(t * 0.85) * 0.18;
+    // Preserve the established Minecraft-style walking cycle.
+    walkBlend.current = THREE.MathUtils.damp(
+      walkBlend.current,
+      walking ? 1 : 0,
+      10,
+      delta
+    );
+    const blend = walkBlend.current;
+    if (walking) {
+      walkPhase.current += delta * 9.5;
+    }
 
-    idle.head.rotation.z =
-      idle.headBaseZ + Math.sin(t * 0.70) * 0.04;
+    // An idle gesture is cancelled when walking starts. When walking stops,
+    // restart the gesture timers so Steve has a genuine quiet interval.
+    if (walking && !wasWalking.current) {
+      state.kind = null;
+      state.cooldown = 0;
+    } else if (!walking && wasWalking.current) {
+      state.kind = null;
+      state.due = nextTimes();
+      state.cooldown = 1.2;
+    }
+    wasWalking.current = walking;
 
-    const armSwing = Math.sin(t * 1.15) * 0.15;
+    if (!walking) {
+      state.due.glance -= delta;
+      state.due.arm -= delta;
+      state.due.posture -= delta;
 
-    idle.leftArm.rotation.x =
-      idle.leftArmBaseX + armSwing;
+      if (state.kind !== null) {
+        state.elapsed += delta;
+        if (state.elapsed >= state.duration) {
+          state.kind = null;
+          state.cooldown = randomBetween(2.5, 4.5);
+        }
+      } else if (state.cooldown > 0) {
+        state.cooldown = Math.max(0, state.cooldown - delta);
+      } else {
+        const ready = (["glance", "arm", "posture"] as const).filter(
+          (type) => state.due[type] <= 0
+        );
+        if (ready.length > 0) {
+          const chosen = ready[Math.floor(Math.random() * ready.length)];
+          state.kind = chosen;
+          state.elapsed = 0;
+          state.duration =
+            chosen === "glance"
+              ? randomBetween(1.6, 2.5)
+              : chosen === "arm"
+                ? randomBetween(1.2, 2.0)
+                : randomBetween(1.8, 2.8);
 
-    idle.rightArm.rotation.x =
-      idle.rightArmBaseX - armSwing;
+          // Schedule the next gesture of this kind only after it fires.
+          state.due[chosen] =
+            chosen === "glance"
+              ? randomBetween(4, 9)
+              : chosen === "arm"
+                ? randomBetween(6, 12)
+                : randomBetween(8, 15);
+
+          const side = Math.random() < 0.5 ? -1 : 1;
+          state.headYaw =
+            chosen === "glance" ? side * randomBetween(0.12, 0.24) : 0;
+          state.headRoll =
+            chosen === "glance"
+              ? -side * randomBetween(0.015, 0.035)
+              : chosen === "posture"
+                ? side * 0.025
+                : 0;
+          state.leftArm =
+            chosen === "arm" && side < 0 ? randomBetween(-0.12, -0.06) : 0;
+          state.rightArm =
+            chosen === "arm" && side > 0 ? randomBetween(-0.12, -0.06) : 0;
+          state.leftLeg = chosen === "posture" ? side * 0.04 : 0;
+          state.rightLeg = chosen === "posture" ? -side * 0.04 : 0;
+        }
+      }
+    }
+
+    // Gently ramp each single gesture in, hold it, and ease it out.
+    const smooth = (x: number) => {
+      const v = THREE.MathUtils.clamp(x, 0, 1);
+      return v * v * (3 - 2 * v);
+    };
+    const progress = state.kind
+      ? THREE.MathUtils.clamp(state.elapsed / state.duration, 0, 1)
+      : 0;
+    const envelope = state.kind
+      ? smooth(progress / 0.28) *
+        (1 - smooth((progress - 0.65) / 0.35))
+      : 0;
+    const idleWeight = envelope * (1 - blend);
+    const stride = Math.sin(walkPhase.current) * 0.6;
+    const armSwing = stride * 0.8 * blend;
+
+    // Damp actual bone angles as well so interrupting a glance or arm gesture
+    // never snaps the mesh back into its resting pose.
+    idle.head.rotation.y = THREE.MathUtils.damp(
+      idle.head.rotation.y,
+      idle.headBaseY + state.headYaw * idleWeight,
+      12,
+      delta
+    );
+    idle.head.rotation.z = THREE.MathUtils.damp(
+      idle.head.rotation.z,
+      idle.headBaseZ + state.headRoll * idleWeight,
+      12,
+      delta
+    );
+    idle.leftArm.rotation.x = THREE.MathUtils.damp(
+      idle.leftArm.rotation.x,
+      idle.leftArmBaseX + armSwing + state.leftArm * idleWeight,
+      15,
+      delta
+    );
+    idle.rightArm.rotation.x = THREE.MathUtils.damp(
+      idle.rightArm.rotation.x,
+      idle.rightArmBaseX - armSwing + state.rightArm * idleWeight,
+      15,
+      delta
+    );
+    idle.leftLeg.rotation.x = THREE.MathUtils.damp(
+      idle.leftLeg.rotation.x,
+      idle.leftLegBaseX - stride * blend + state.leftLeg * idleWeight,
+      15,
+      delta
+    );
+    idle.rightLeg.rotation.x = THREE.MathUtils.damp(
+      idle.rightLeg.rotation.x,
+      idle.rightLegBaseX + stride * blend + state.rightLeg * idleWeight,
+      15,
+      delta
+    );
   });
 
   return (

@@ -4,6 +4,7 @@ import { Suspense, useEffect, useMemo, useRef, type ComponentRef, type RefObject
 import { Canvas, type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import StevePlacement from "./StevePlacement";
+import WorldWalkController from "./WorldWalkController";
 import {
   Bounds,
   Center,
@@ -107,9 +108,12 @@ function PreviewCamera({
         };
       }
 
-      const focus = new THREE.Vector3(
-        ...selected.world
-      ).add(new THREE.Vector3(0, 1.05, 0));
+      // Focus on Steve's current position, even after walking.
+      const focus = playerRef.current
+        ? playerRef.current.getWorldPosition(new THREE.Vector3())
+        : new THREE.Vector3(...selected.world);
+
+      focus.y += 1.05;
 
       // Retain the current viewing direction while
       // moving the camera target from the world to Steve.
@@ -214,10 +218,12 @@ function WorldModel({
   onReady,
   orientation,
   onSurfaceSample,
+  terrainRef,
 }: {
   onReady: () => void;
   orientation: "source" | "upright";
   onSurfaceSample: (sample: SurfaceSample) => void;
+  terrainRef: RefObject<THREE.Group | null>;
 }) {
   const { scene } = useGLTF(WORLD_URL);
 
@@ -267,6 +273,7 @@ function WorldModel({
   return (
     <Center>
       <group
+        ref={terrainRef}
         rotation={
           orientation === "upright"
             ? [Math.PI / 2, 0, 0]
@@ -319,6 +326,8 @@ export default function WorldCanvas({
   cameraMode: CameraMode;
 }) {
   const playerRef = useRef<THREE.Group>(null);
+  const terrainRef = useRef<THREE.Group>(null);
+  const motion = useRef({ moving: false });
 
   return (
     <Canvas
@@ -339,6 +348,14 @@ export default function WorldCanvas({
         intensity={2}
       />
 
+      <WorldWalkController
+        active={cameraMode === "follow" && orientation === "source"}
+        selected={selected}
+        playerRef={playerRef}
+        terrainRef={terrainRef}
+        motion={motion.current}
+      />
+
       <PreviewCamera
         mode={cameraMode}
         selected={selected}
@@ -357,6 +374,7 @@ export default function WorldCanvas({
             onReady={onReady}
             orientation={orientation}
             onSurfaceSample={onSurfaceSample}
+            terrainRef={terrainRef}
           />
         </Bounds>
       </Suspense>
@@ -364,7 +382,7 @@ export default function WorldCanvas({
       {orientation === "source" && selected && (
         <group ref={playerRef} position={selected.world}>
           <Suspense fallback={null}>
-            <StevePlacement />
+            <StevePlacement motion={motion.current} />
           </Suspense>
 
           {/* Footprint at the selected terrain surface. */}
