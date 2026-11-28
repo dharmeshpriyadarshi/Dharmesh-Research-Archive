@@ -5,6 +5,7 @@ import { Canvas, type ThreeEvent, useFrame, useThree } from "@react-three/fiber"
 import * as THREE from "three";
 import StevePlacement from "./StevePlacement";
 import WorldWalkController from "./WorldWalkController";
+import FollowCameraOcclusion from "./FollowCameraOcclusion";
 import {
   Bounds,
   Center,
@@ -360,6 +361,11 @@ export default function WorldCanvas({
         mode={cameraMode}
         selected={selected}
         playerRef={playerRef}
+      />
+      <FollowCameraOcclusion
+        active={cameraMode === "follow" && orientation === "source"}
+        playerRef={playerRef}
+        terrainRef={terrainRef}
       />
 
       <Suspense fallback={null}>
