@@ -27,6 +27,21 @@ export default function WorldPreview() {
     useState<SurfaceSample | null>(null);
   const [cameraMode, setCameraMode] =
     useState<"world" | "steve" | "follow">("world");
+  const [placingChest, setPlacingChest] = useState(false);
+  const [chestSample, setChestSample] = useState<SurfaceSample | null>(null);
+  const [chestOpen, setChestOpen] = useState(false);
+  const [chestNearby, setChestNearby] = useState(false);
+
+  const handleSurfaceSample = useCallback((sample: SurfaceSample) => {
+    if (placingChest) {
+      setChestSample(sample);
+      setPlacingChest(false);
+      setChestOpen(false);
+      setChestNearby(false);
+    } else {
+      setSurfaceSample(sample);
+    }
+  }, [placingChest]);
 
   const onReady = useCallback(() => {
     setReady(true);
@@ -83,9 +98,13 @@ export default function WorldPreview() {
           <WorldCanvas
             onReady={onReady}
             orientation={orientation}
-            onSurfaceSample={setSurfaceSample}
+            onSurfaceSample={handleSurfaceSample}
             selected={surfaceSample}
             cameraMode={cameraMode}
+            chestSample={chestSample}
+            chestOpen={chestOpen}
+            onChestOpenChange={setChestOpen}
+            onChestNearbyChange={setChestNearby}
           />
 
           <div
@@ -176,6 +195,23 @@ export default function WorldPreview() {
             </button>
           </div>
 
+          <button
+            type="button"
+            onClick={() => {
+              setPlacingChest((value) => !value);
+              setCameraMode("world");
+              setChestOpen(false);
+            }}
+            className="absolute left-3 top-40 z-10 min-h-11 border border-amber-300/70 bg-black/90 px-4 py-2 font-mono text-xs text-amber-200 hover:bg-neutral-800"
+          >
+            {placingChest ? "Cancel chest placement" : "Place test chest"}
+          </button>
+          {placingChest && (
+            <p className="pointer-events-none absolute left-3 top-56 z-10 max-w-xs bg-black/90 p-2 font-mono text-xs text-white">
+              Shift-click a flat surface where the test chest should stand.
+            </p>
+          )}
+
           {!ready && (
             <div
               role="status"
@@ -229,6 +265,28 @@ export default function WorldPreview() {
                 : "Experimental +90 degree X-axis rotation"}
             </span>
           </div>
+
+          {chestNearby && !chestOpen && cameraMode === "follow" && (
+            <div className="pointer-events-none absolute bottom-20 left-1/2 z-20 -translate-x-1/2 border border-amber-300 bg-black/90 px-4 py-3 font-mono text-sm text-amber-200">
+              Press E — Open Research Chest
+            </div>
+          )}
+          {chestOpen && (
+            <div role="dialog" aria-label="Research category prototype" aria-modal="true" className="absolute inset-0 z-30 flex items-center justify-center bg-black/75 p-4">
+              <div className="w-full max-w-lg border border-amber-300/70 bg-neutral-950 p-6 text-neutral-100 shadow-xl">
+                <p className="mb-2 font-mono text-xs uppercase tracking-widest text-amber-300">Portfolio Chest · Prototype</p>
+                <h2 className="mb-3 text-2xl font-semibold">Research Projects</h2>
+                <p className="mb-4 text-sm text-neutral-300">This is a test category panel. The final categories and links will be added after chest interactions are validated.</p>
+                <ul className="mb-5 list-disc space-y-1 pl-5 text-sm text-neutral-200">
+                  <li>ECOSIMULATE — pollution mitigation simulation study</li>
+                  <li>Veridian — multi-city air-quality forecasting research</li>
+                </ul>
+                <button type="button" onClick={() => setChestOpen(false)} className="min-h-11 border border-neutral-500 px-4 py-2 font-mono text-sm hover:bg-neutral-800">
+                  Close Chest (Esc)
+                </button>
+              </div>
+            </div>
+          )}
 
           <button
             type="button"

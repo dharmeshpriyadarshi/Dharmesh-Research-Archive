@@ -10,6 +10,7 @@ type Motion = { moving: boolean; sprinting: boolean; airborne: boolean; vertical
 type Props = {
   active: boolean;
   selected: SurfaceSample | null;
+  chestPosition: [number, number, number] | null;
   playerRef: RefObject<THREE.Group | null>;
   terrainRef: RefObject<THREE.Group | null>;
   motion: Motion;
@@ -37,6 +38,7 @@ const MOVE_KEYS = new Set([
 export default function WorldWalkController({
   active,
   selected,
+  chestPosition,
   playerRef,
   terrainRef,
   motion,
@@ -355,6 +357,31 @@ export default function WorldWalkController({
         reportBlock("obstacle", { mesh: obstacle.object.name, distance: obstacle.distance });
       }
     }
+    // TASK 18.2B: chest-shaped horizontal body blocker.
+    // The chest is not in terrainRef; it must be tested separately.
+    // Reject inward movement while permitting a player who starts close to
+    // the chest to move out. Vertical gravity remains untouched.
+    if (hasInput && !horizontalBlocked && chestPosition) {
+      const chestRadius = 0.68; // ~0.5 block chest + Steve's body clearance
+      const chestHeight = 1.05;
+      const sameLevel = feet < chestPosition[1] + chestHeight &&
+        feet + 1.65 > chestPosition[1] + 0.03;
+      if (sameLevel) {
+        const before = Math.hypot(
+          player.position.x - chestPosition[0],
+          player.position.z - chestPosition[2]
+        );
+        const after = Math.hypot(
+          nextX - chestPosition[0],
+          nextZ - chestPosition[2]
+        );
+        if (after < chestRadius &&
+            (before >= chestRadius || after < before - 0.001)) {
+          horizontalBlocked = true;
+        }
+      }
+    }
+
     if (horizontalBlocked) {
       nextX = player.position.x;
       nextZ = player.position.z;

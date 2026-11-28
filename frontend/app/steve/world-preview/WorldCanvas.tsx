@@ -6,6 +6,7 @@ import * as THREE from "three";
 import StevePlacement from "./StevePlacement";
 import WorldWalkController from "./WorldWalkController";
 import FollowCameraOcclusion from "./FollowCameraOcclusion";
+import AnimatedProjectChest from "./AnimatedProjectChest";
 import {
   Bounds,
   Center,
@@ -321,12 +322,20 @@ export default function WorldCanvas({
   onSurfaceSample,
   selected,
   cameraMode,
+  chestSample,
+  chestOpen,
+  onChestOpenChange,
+  onChestNearbyChange,
 }: {
   onReady: () => void;
   orientation: "source" | "upright";
   onSurfaceSample: (sample: SurfaceSample) => void;
   selected: SurfaceSample | null;
   cameraMode: CameraMode;
+  chestSample: SurfaceSample | null;
+  chestOpen: boolean;
+  onChestOpenChange: (open: boolean) => void;
+  onChestNearbyChange: (near: boolean) => void;
 }) {
   const playerRef = useRef<THREE.Group>(null);
   const terrainRef = useRef<THREE.Group>(null);
@@ -354,6 +363,7 @@ export default function WorldCanvas({
       <WorldWalkController
         active={cameraMode === "follow" && orientation === "source"}
         selected={selected}
+        chestPosition={chestSample?.world ?? null}
         playerRef={playerRef}
         terrainRef={terrainRef}
         motion={motion.current}
@@ -386,6 +396,19 @@ export default function WorldCanvas({
           />
         </Bounds>
       </Suspense>
+
+      {orientation === "source" && chestSample && (
+        <Suspense fallback={null}>
+          <AnimatedProjectChest
+            position={chestSample.world}
+            playerRef={playerRef}
+            active={cameraMode === "follow" && Boolean(selected)}
+            open={chestOpen}
+            onOpenChange={onChestOpenChange}
+            onNearChange={onChestNearbyChange}
+          />
+        </Suspense>
+      )}
 
       {orientation === "source" && selected && (
         <group ref={playerRef} position={selected.world}>
