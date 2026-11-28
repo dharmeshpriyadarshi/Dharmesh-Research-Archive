@@ -328,7 +328,7 @@ export default function WorldCanvas({
 }) {
   const playerRef = useRef<THREE.Group>(null);
   const terrainRef = useRef<THREE.Group>(null);
-  const motion = useRef({ moving: false, sprinting: false });
+  const motion = useRef({ moving: false, sprinting: false, airborne: false, verticalSpeed: 0 });
 
   return (
     <Canvas

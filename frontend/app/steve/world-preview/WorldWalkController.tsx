@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { SurfaceSample } from "./WorldCanvas";
 
-type Motion = { moving: boolean; sprinting: boolean };
+type Motion = { moving: boolean; sprinting: boolean; airborne: boolean; verticalSpeed: number };
 
 type Props = {
   active: boolean;
@@ -65,6 +65,8 @@ export default function WorldWalkController({
     jumpQueued.current = false;
     motion.moving = false;
     motion.sprinting = false;
+    motion.airborne = false;
+    motion.verticalSpeed = 0;
 
     if (!active) return;
 
@@ -103,6 +105,8 @@ export default function WorldWalkController({
       jumpQueued.current = false;
       motion.moving = false;
       motion.sprinting = false;
+      motion.airborne = false;
+      motion.verticalSpeed = 0;
     };
 
     window.addEventListener("keydown", onDown);
@@ -125,6 +129,8 @@ export default function WorldWalkController({
     jumpQueued.current = false;
     motion.moving = false;
     motion.sprinting = false;
+    motion.airborne = false;
+    motion.verticalSpeed = 0;
 
     if (selected && playerRef.current) {
       playerRef.current.position.set(...selected.world);
@@ -135,6 +141,8 @@ export default function WorldWalkController({
   useFrame((_, frameDelta) => {
     motion.moving = false;
     motion.sprinting = false;
+    motion.airborne = false;
+    motion.verticalSpeed = 0;
     const player = playerRef.current;
     const terrain = terrainRef.current;
     if (!active || !selected || !player || !terrain) return;
@@ -204,21 +212,64 @@ export default function WorldWalkController({
       console.info("[Soulwitch walking] movement blocked:", reason, detail);
     };
     const sampleGround = (x: number, z: number) => {
-      origin.set(x, feet + 1.1, z);
+      // TASK 17.4.6C: start the ground ray above Steve's whole body.
+      // The previous +1.1 origin could miss a nearby upper ledge after
+      // Steve's feet dropped below its top, perpetuating an embedded pose.
+      const probeHeight = PLAYER_HEAD + 0.2;
+      origin.set(x, feet + probeHeight, z);
       raycaster.set(origin, down);
       raycaster.near = 0;
-      raycaster.far = 1.1 + MAX_FALL + 0.12;
-      // Select highest horizontal usable face, not a material name alone.
+      raycaster.far = probeHeight + MAX_FALL + 0.12;
       return raycaster.intersectObject(terrain, true).find((hit) =>
-        !unsuitableGround(hit.object.name) && worldNormalY(hit) >= 0.78
+        !unsuitableGround(hit.object.name) && worldNormalY(hit) >= 0.78 &&
+        hit.point.y <= feet + MAX_STEP_UP + HEIGHT_EPSILON
       );
+    };
+
+    // TASK 17.4.6C: use a full, eight-direction footprint near ledges.
+    // The one-point and four-point approaches miss diagonal corners and can
+    // pick a lower floor while Steve's body still overlaps the upper ledge.
+    // Keep upper-footprint support until his entire foot radius clears it.
+    const sampleGroundWithEdgeSupport = (
+      x: number,
+      z: number,
+      center: ReturnType<typeof sampleGround>
+    ) => {
+      const FOOT_RADIUS = 0.29;
+      const diagonal = FOOT_RADIUS / Math.sqrt(2);
+      const offsets: [number, number][] = [
+        [FOOT_RADIUS, 0], [-FOOT_RADIUS, 0],
+        [0, FOOT_RADIUS], [0, -FOOT_RADIUS],
+        [diagonal, diagonal], [diagonal, -diagonal],
+        [-diagonal, diagonal], [-diagonal, -diagonal],
+      ];
+      // Fast path: ordinary level walking keeps the original center probe.
+      // Probe the whole footprint near a drop, ledge or during airborne motion.
+      if (!falling.current && center &&
+          Math.abs(center.point.y - feet) <= 0.025) return center;
+      let best = center;
+      // A nearby upper tread takes priority over a floor three blocks below.
+      // A full-height upper block is *not* a step: the +0.65 limit stays.
+      for (const [offsetX, offsetZ] of offsets) {
+        const candidate = sampleGround(x + offsetX, z + offsetZ);
+        if (!candidate) continue;
+        const dy = candidate.point.y - feet;
+        if (dy < -MAX_FALL - HEIGHT_EPSILON ||
+            dy > MAX_STEP_UP + HEIGHT_EPSILON) continue;
+        if (!best || candidate.point.y > best.point.y) best = candidate;
+      }
+      return best;
     };
 
     // Consume Space once. A held Space key does not trigger another jump.
     // Require an actual nearby supporting tread, not merely a stale flag.
     const jumpRequested = jumpQueued.current;
     jumpQueued.current = false;
-    const standingGround = sampleGround(player.position.x, player.position.z);
+    const standingGround = sampleGroundWithEdgeSupport(
+      player.position.x,
+      player.position.z,
+      sampleGround(player.position.x, player.position.z)
+    );
     const standingDelta = standingGround ? standingGround.point.y - feet : null;
     if (
       jumpRequested && !falling.current &&
@@ -232,12 +283,18 @@ export default function WorldWalkController({
     // but MUST NOT freeze the vertical jump or ongoing fall.
     let nextX = proposedX;
     let nextZ = proposedZ;
-    let ground = sampleGround(nextX, nextZ);
+    let ground = sampleGroundWithEdgeSupport(
+      nextX, nextZ, sampleGround(nextX, nextZ)
+    );
     let groundDelta = ground ? ground.point.y - feet : null;
     let horizontalBlocked = false;
+    // TASK 17.4.6C: while airborne, do not move sideways *into* a ledge
+    // whose top is above Steve's feet; wait until his jump clears it.
+    // This prevents a near-corner jump from intersecting the ledge side.
     if (hasInput && (
       groundDelta === null ||
       groundDelta > MAX_STEP_UP + HEIGHT_EPSILON ||
+      (falling.current && groundDelta > HEIGHT_EPSILON) ||
       (!falling.current && groundDelta < -MAX_FALL - HEIGHT_EPSILON)
     )) {
       horizontalBlocked = true;
@@ -249,17 +306,29 @@ export default function WorldWalkController({
     }
 
     if (hasInput && !horizontalBlocked) {
+      // TASK 17.4.6C: three forward rays, spanning Steve's width.
+      // One centerline ray can miss diagonal corners while his torso clips.
       const blockingHit = (height: number) => {
-        origin.set(player.position.x, feet + height, player.position.z);
-        direction.set(vx, 0, vz);
-        raycaster.set(origin, direction);
-        raycaster.near = 0;
-        raycaster.far = step + 0.22;
-        return raycaster.intersectObject(terrain, true).find((hit) =>
-          hit.distance >= 0.055 &&
-          !decorative(hit.object.name) &&
-          worldNormalY(hit) < 0.65
-        );
+        const sideX = -vz;
+        const sideZ = vx;
+        for (const sideOffset of [-0.25, 0, 0.25]) {
+          origin.set(
+            player.position.x + sideX * sideOffset,
+            feet + height,
+            player.position.z + sideZ * sideOffset
+          );
+          direction.set(vx, 0, vz);
+          raycaster.set(origin, direction);
+          raycaster.near = 0;
+          raycaster.far = step + 0.22;
+          const collision = raycaster.intersectObject(terrain, true).find((hit) =>
+            hit.distance >= 0.055 &&
+            !decorative(hit.object.name) &&
+            worldNormalY(hit) < 0.65
+          );
+          if (collision) return collision;
+        }
+        return undefined;
       };
       const upperObstacle = blockingHit(MAX_STEP_UP + 0.06);
       const headObstacle = blockingHit(1.35);
@@ -353,6 +422,9 @@ export default function WorldWalkController({
     player.updateWorldMatrix(true, false);
     motion.moving = hasInput && !falling.current && !horizontalBlocked;
     motion.sprinting = motion.moving && sprintRequested;
+    // TASK 17.4.6: share existing physics state with the pose animator.
+    motion.airborne = falling.current;
+    motion.verticalSpeed = verticalVelocity.current;
   });
 
   return null;

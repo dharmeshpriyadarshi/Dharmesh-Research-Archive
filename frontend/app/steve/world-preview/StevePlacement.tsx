@@ -12,7 +12,7 @@ const PLAYER_HEIGHT = 1.8;
 export default function StevePlacement({
   motion,
 }: {
-  motion: { moving: boolean; sprinting: boolean };
+  motion: { moving: boolean; sprinting: boolean; airborne: boolean; verticalSpeed: number };
 }) {
   const { scene } = useGLTF(STEVE_URL);
 
@@ -61,6 +61,7 @@ export default function StevePlacement({
       rightArm,
       leftLeg,
       rightLeg,
+      headBaseX: head.rotation.x,
       headBaseY: head.rotation.y,
       headBaseZ: head.rotation.z,
       leftArmBaseX: leftArm.rotation.x,
@@ -77,6 +78,11 @@ export default function StevePlacement({
   const walkPhase = useRef(0);
   const walkBlend = useRef(0);
   const sprintBlend = useRef(0);
+  // TASK 17.4.6: airborne animation. No changes to player physics.
+  const airBlend = useRef(0);
+  const takeoffTimer = useRef(0);
+  const landingTimer = useRef(0);
+  const wasAirborne = useRef(false);
   const wasWalking = useRef(false);
 
   type Gesture = "glance" | "arm" | "posture";
@@ -107,6 +113,35 @@ export default function StevePlacement({
     const idle = avatar.idle;
     const state = gesture.current;
     const walking = motion.moving;
+    const airborne = motion.airborne;
+    const verticalSpeed = motion.verticalSpeed;
+    if (airborne && !wasAirborne.current && verticalSpeed > 0.05) {
+      takeoffTimer.current = 0.14;
+    }
+    if (!airborne && wasAirborne.current) {
+      landingTimer.current = 0.24;
+    }
+    wasAirborne.current = airborne;
+    takeoffTimer.current = Math.max(0, takeoffTimer.current - delta);
+    landingTimer.current = Math.max(0, landingTimer.current - delta);
+
+    airBlend.current = THREE.MathUtils.damp(
+      airBlend.current, airborne ? 1 : 0, airborne ? 18 : 15, delta
+    );
+    const takeoffProgress = 1 - takeoffTimer.current / 0.14;
+    const takeoffWeight = takeoffTimer.current > 0
+      ? Math.sin(Math.PI * takeoffProgress) : 0;
+    const landingProgress = 1 - landingTimer.current / 0.24;
+    const landingWeight = landingTimer.current > 0
+      ? Math.sin(Math.PI * landingProgress) : 0;
+    const riseWeight = airborne
+      ? THREE.MathUtils.clamp(verticalSpeed / 3.5, 0, 1) : 0;
+    const fallWeight = airborne
+      ? THREE.MathUtils.clamp(-verticalSpeed / 3.5, 0, 1) : 0;
+    const airWeight = airBlend.current;
+    // Suppress random idle gestures during airborne and landing poses.
+    const locomoting = walking || airborne || landingTimer.current > 0;
+
     sprintBlend.current = THREE.MathUtils.damp(
       sprintBlend.current, walking && motion.sprinting ? 1 : 0, 8, delta
     );
@@ -125,17 +160,17 @@ export default function StevePlacement({
 
     // An idle gesture is cancelled when walking starts. When walking stops,
     // restart the gesture timers so Steve has a genuine quiet interval.
-    if (walking && !wasWalking.current) {
+    if (locomoting && !wasWalking.current) {
       state.kind = null;
       state.cooldown = 0;
-    } else if (!walking && wasWalking.current) {
+    } else if (!locomoting && wasWalking.current) {
       state.kind = null;
       state.due = nextTimes();
       state.cooldown = 1.2;
     }
-    wasWalking.current = walking;
+    wasWalking.current = locomoting;
 
-    if (!walking) {
+    if (!locomoting) {
       state.due.glance -= delta;
       state.due.arm -= delta;
       state.due.posture -= delta;
@@ -202,9 +237,19 @@ export default function StevePlacement({
       ? smooth(progress / 0.28) *
         (1 - smooth((progress - 0.65) / 0.35))
       : 0;
-    const idleWeight = envelope * (1 - blend);
+    const idleWeight = envelope * (1 - blend) * (1 - airWeight) * (1 - landingWeight);
     const stride = Math.sin(walkPhase.current) * (0.6 + 0.13 * sprintBlend.current);
-    const armSwing = stride * 0.8 * blend;
+    const walkStride = stride * blend * (1 - airWeight) * (1 - landingWeight);
+    const armSwing = stride * 0.8 * blend * (1 - airWeight) * (1 - landingWeight);
+
+    // Pitch the head subtly at takeoff and landing.
+    idle.head.rotation.x = THREE.MathUtils.damp(
+      idle.head.rotation.x,
+      idle.headBaseX - 0.06 * takeoffWeight +
+        0.04 * riseWeight * airWeight - 0.04 * fallWeight * airWeight +
+        0.07 * landingWeight,
+      13, delta
+    );
 
     // Damp actual bone angles as well so interrupting a glance or arm gesture
     // never snaps the mesh back into its resting pose.
@@ -222,25 +267,33 @@ export default function StevePlacement({
     );
     idle.leftArm.rotation.x = THREE.MathUtils.damp(
       idle.leftArm.rotation.x,
-      idle.leftArmBaseX + armSwing + state.leftArm * idleWeight,
+      idle.leftArmBaseX + armSwing + state.leftArm * idleWeight -
+        0.12 * takeoffWeight - 0.36 * riseWeight * airWeight +
+        0.19 * fallWeight * airWeight + 0.13 * landingWeight,
       15,
       delta
     );
     idle.rightArm.rotation.x = THREE.MathUtils.damp(
       idle.rightArm.rotation.x,
-      idle.rightArmBaseX - armSwing + state.rightArm * idleWeight,
+      idle.rightArmBaseX - armSwing + state.rightArm * idleWeight -
+        0.12 * takeoffWeight - 0.36 * riseWeight * airWeight +
+        0.19 * fallWeight * airWeight + 0.13 * landingWeight,
       15,
       delta
     );
     idle.leftLeg.rotation.x = THREE.MathUtils.damp(
       idle.leftLeg.rotation.x,
-      idle.leftLegBaseX - stride * blend + state.leftLeg * idleWeight,
+      idle.leftLegBaseX - walkStride + state.leftLeg * idleWeight +
+        0.24 * riseWeight * airWeight + 0.10 * fallWeight * airWeight -
+        0.10 * landingWeight,
       15,
       delta
     );
     idle.rightLeg.rotation.x = THREE.MathUtils.damp(
       idle.rightLeg.rotation.x,
-      idle.rightLegBaseX + stride * blend + state.rightLeg * idleWeight,
+      idle.rightLegBaseX + walkStride + state.rightLeg * idleWeight -
+        0.18 * riseWeight * airWeight + 0.10 * fallWeight * airWeight +
+        0.10 * landingWeight,
       15,
       delta
     );
