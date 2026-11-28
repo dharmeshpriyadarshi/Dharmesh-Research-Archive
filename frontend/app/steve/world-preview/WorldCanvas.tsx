@@ -13,7 +13,9 @@ import {
   useGLTF,
 } from "@react-three/drei";
 
-const WORLD_URL = "/models/soulwitchs-world.glb";
+import { ACTIVE_WORLD } from "./worldConfig";
+
+const WORLD_URL = ACTIVE_WORLD.modelUrl;
 
 export type SurfaceSample = {
   world: [number, number, number];
