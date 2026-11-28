@@ -12,7 +12,7 @@ const PLAYER_HEIGHT = 1.8;
 export default function StevePlacement({
   motion,
 }: {
-  motion: { moving: boolean };
+  motion: { moving: boolean; sprinting: boolean };
 }) {
   const { scene } = useGLTF(STEVE_URL);
 
@@ -76,6 +76,7 @@ export default function StevePlacement({
   // Only one idle gesture runs at once; locomotion always takes priority.
   const walkPhase = useRef(0);
   const walkBlend = useRef(0);
+  const sprintBlend = useRef(0);
   const wasWalking = useRef(false);
 
   type Gesture = "glance" | "arm" | "posture";
@@ -106,6 +107,9 @@ export default function StevePlacement({
     const idle = avatar.idle;
     const state = gesture.current;
     const walking = motion.moving;
+    sprintBlend.current = THREE.MathUtils.damp(
+      sprintBlend.current, walking && motion.sprinting ? 1 : 0, 8, delta
+    );
 
     // Preserve the established Minecraft-style walking cycle.
     walkBlend.current = THREE.MathUtils.damp(
@@ -116,7 +120,7 @@ export default function StevePlacement({
     );
     const blend = walkBlend.current;
     if (walking) {
-      walkPhase.current += delta * 9.5;
+      walkPhase.current += delta * (9.5 + 6.5 * sprintBlend.current);
     }
 
     // An idle gesture is cancelled when walking starts. When walking stops,
@@ -199,7 +203,7 @@ export default function StevePlacement({
         (1 - smooth((progress - 0.65) / 0.35))
       : 0;
     const idleWeight = envelope * (1 - blend);
-    const stride = Math.sin(walkPhase.current) * 0.6;
+    const stride = Math.sin(walkPhase.current) * (0.6 + 0.13 * sprintBlend.current);
     const armSwing = stride * 0.8 * blend;
 
     // Damp actual bone angles as well so interrupting a glance or arm gesture

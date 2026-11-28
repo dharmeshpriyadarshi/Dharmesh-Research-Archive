@@ -328,7 +328,7 @@ export default function WorldCanvas({
 }) {
   const playerRef = useRef<THREE.Group>(null);
   const terrainRef = useRef<THREE.Group>(null);
-  const motion = useRef({ moving: false });
+  const motion = useRef({ moving: false, sprinting: false });
 
   return (
     <Canvas
@@ -400,7 +400,7 @@ export default function WorldCanvas({
             <meshBasicMaterial
               color="#facc15"
               side={THREE.DoubleSide}
-              depthTest={false}
+              depthTest={true}
               depthWrite={false}
             />
           </mesh>
