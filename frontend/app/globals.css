@@ -841,3 +841,73 @@ body:has(.research-page:not(.archive-publication-page)) {
   content: " ?";
   font-size: 0.85em;
 }
+
+/* Task 17.1: shared archive layout with dark Steve colors */
+
+html:has(.steve-page),
+body:has(.steve-page) {
+  background: #0a0a0a;
+}
+
+.steve-page {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+}
+
+
+/* Task 17.1: discreet route switch */
+
+@keyframes archive-mode-switch-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.archive-mode-switch {
+  animation: archive-mode-switch-enter 240ms ease-out both;
+}
+
+/* Keep the archive-to-Steve route switch readable on interaction. */
+a.archive-mode-switch[href="/steve"]:hover,
+a.archive-mode-switch[href="/steve"]:focus-visible {
+  color: #ffffff;
+  background-color: #0a0a0a;
+  border-color: #0a0a0a;
+}
+
+a.archive-mode-switch[href="/steve"]:hover > span,
+a.archive-mode-switch[href="/steve"]:focus-visible > span {
+  color: inherit;
+}
+
+/* Readable Steve-to-Archive navigation on hover and focus. */
+.steve-page a.archive-mode-switch[href="/"]:hover,
+.steve-page a.archive-mode-switch[href="/"]:focus-visible {
+  color: #0a0a0a;
+  background-color: #e5e5e5;
+  border-color: #e5e5e5;
+}
+
+.steve-page a.archive-mode-switch[href="/"]:hover > span,
+.steve-page a.archive-mode-switch[href="/"]:focus-visible > span {
+  color: inherit;
+}
+
+/* Maintain readable headings in the dark experience. */
+.steve-page h1,
+.steve-page h2 {
+  color: #f5f5f5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .archive-mode-switch {
+    animation: none;
+  }
+}
