@@ -155,13 +155,15 @@ export default function WorldWalkController({
   }, [selected, playerRef, motion]);
 
   useFrame((_, frameDelta) => {
+    const player = playerRef.current;
+    const terrain = terrainRef.current;
+    // During the webpage entrance, SharedSteveEntrance owns the animation.
+    // Reset motion only while this controller owns in-world movement.
+    if (!active || !selected || !player || !terrain) return;
     motion.moving = false;
     motion.sprinting = false;
     motion.airborne = false;
     motion.verticalSpeed = 0;
-    const player = playerRef.current;
-    const terrain = terrainRef.current;
-    if (!active || !selected || !player || !terrain) return;
 
     const dt = Math.min(Math.max(frameDelta, 0), 0.05);
     if (dt <= 0) return;
