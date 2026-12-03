@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { CameraLook, SurfaceSample } from "./WorldCanvas";
+import { DEFAULT_SPAWN } from "./worldSpawn";
 import type { ChestPlacement } from "./chestRegistry";
 
 type Motion = { moving: boolean; sprinting: boolean; airborne: boolean; verticalSpeed: number };
@@ -149,7 +150,7 @@ export default function WorldWalkController({
 
     if (selected && playerRef.current) {
       playerRef.current.position.set(...selected.world);
-      playerRef.current.rotation.y = 0;
+      playerRef.current.rotation.y = DEFAULT_SPAWN.playerYaw;
     }
   }, [selected, playerRef, motion]);
 

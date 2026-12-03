@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { INITIAL_ROW_YAW_DEGREES, makeChestPlacements, type ChestId } from "./chestRegistry";
 import type { SurfaceSample } from "./WorldCanvas";
+import { DEFAULT_SPAWN } from "./worldSpawn";
 import MinecraftInventory from "./MinecraftInventory";
 
 const WorldCanvas = dynamic(() => import("./WorldCanvas"), {
@@ -21,6 +22,8 @@ const WorldCanvas = dynamic(() => import("./WorldCanvas"), {
 // Browser-approved chest layout: row faces 0°, four singles on side -1.
 // Keep these settings out of the visitor UI, but editable in chestRegistry.ts.
 const CHEST_PLACEMENTS = makeChestPlacements(INITIAL_ROW_YAW_DEGREES, -1);
+// Coordinates captured from the running world, not approximated from a screenshot.
+const SPAWN_SURFACE: SurfaceSample = { world: [...DEFAULT_SPAWN.position] };
 
 export default function WorldPreview() {
   const [entered, setEntered] = useState(false);
@@ -28,10 +31,8 @@ export default function WorldPreview() {
   const [error, setError] = useState("");
   // Production preview always uses the GLB source orientation.
   const orientation = "source" as const;
-  const [surfaceSample, setSurfaceSample] =
-    useState<SurfaceSample | null>(null);
-  const [cameraMode, setCameraMode] =
-    useState<"world" | "follow">("world");
+  // Task 19.2B: always enter at the approved spawn in Follow mode.
+  const surfaceSample = SPAWN_SURFACE;
   const chestPlacements = CHEST_PLACEMENTS;
   const [openChestId, setOpenChestId] = useState<ChestId | null>(null);
   const [nearbyChestId, setNearbyChestId] = useState<ChestId | null>(null);
@@ -140,9 +141,8 @@ export default function WorldPreview() {
           <WorldCanvas
             onReady={onReady}
             orientation={orientation}
-            onSurfaceSample={setSurfaceSample}
             selected={surfaceSample}
-            cameraMode={cameraMode}
+            cameraMode="follow"
             chestPlacements={chestPlacements}
             openChestId={openChestId}
             onOpenChestIdChange={setOpenChestId}
@@ -150,41 +150,6 @@ export default function WorldPreview() {
             pointerLocked={pointerLocked}
             onCanvasCreated={(canvas) => { gameCanvasRef.current = canvas; }}
           />
-
-          <div
-            role="group"
-            aria-label="Explore or play"
-            className="absolute left-3 top-3 z-10 flex flex-wrap gap-2 border border-neutral-500 bg-black/90 p-2"
-          >
-            <button
-              type="button"
-              aria-pressed={cameraMode === "world"}
-              onClick={() => {
-                if (gameCanvasRef.current && document.pointerLockElement === gameCanvasRef.current) document.exitPointerLock();
-                setCameraMode("world");
-                setOpenChestId(null);
-              }}
-              className={cameraMode === "world"
-                ? "min-h-11 border border-white bg-white px-3 font-mono text-xs text-black"
-                : "min-h-11 border border-neutral-500 px-3 font-mono text-xs text-white hover:bg-neutral-800 focus-visible:bg-neutral-800"}
-            >
-              Place Steve / World View
-            </button>
-            <button
-              type="button"
-              aria-pressed={cameraMode === "follow"}
-              disabled={!surfaceSample}
-              onClick={() => {
-                setCameraMode("follow");
-                requestGamePointer();
-              }}
-              className={cameraMode === "follow"
-                ? "min-h-11 border border-white bg-white px-3 font-mono text-xs text-black"
-                : "min-h-11 border border-neutral-500 px-3 font-mono text-xs text-white hover:bg-neutral-800 focus-visible:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50"}
-            >
-              Play / Follow
-            </button>
-          </div>
 
           {!ready && (
             <div
@@ -196,14 +161,10 @@ export default function WorldPreview() {
           )}
 
           <div className="pointer-events-none absolute bottom-3 left-3 max-w-[min(80%,520px)] bg-black/80 px-3 py-2 font-mono text-xs leading-relaxed text-white">
-            {cameraMode === "world" ? (
-              <span>Shift-click grass to place Steve, then select Play / Follow.</span>
-            ) : (
-              <span>Mouse: look | WASD / Arrows: move | Shift: sprint | Space: jump | E: chest | Esc: free cursor</span>
-            )}
+            <span>Mouse: look | WASD / Arrows: move | Shift: sprint | Space: jump | E: chest | Esc: free cursor</span>
           </div>
 
-          {nearChest && pointerLocked && !openChestId && cameraMode === "follow" && (
+          {nearChest && pointerLocked && !openChestId && (
             <div className="pointer-events-none absolute bottom-20 left-1/2 z-20 -translate-x-1/2 border border-amber-300/80 bg-black/90 px-4 py-3 font-mono text-sm text-amber-200">
               Press E — Open {nearChest.label}
             </div>
@@ -212,10 +173,10 @@ export default function WorldPreview() {
             <MinecraftInventory chest={activeChest} onClose={() => setOpenChestId(null)} />
           )}
 
-          {cameraMode === "follow" && !pointerLocked && !openChestId && ready && (
+          {!pointerLocked && !openChestId && ready && (
             <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
               <div className="pointer-events-auto max-w-[90%] border border-neutral-500 bg-black/90 p-4 text-center text-white">
-                <p className="mb-2 font-mono text-sm">Mouse is free — Steve remains in the world.</p>
+                <p className="mb-2 font-mono text-sm">Steve is ready at the saved spawn. Click to play, or press Esc later to free the mouse.</p>
                 <button type="button" onClick={requestGamePointer}
                   className="min-h-11 border border-amber-300 px-5 py-2 font-mono text-sm text-amber-200 hover:bg-neutral-800">
                   Resume Game — Capture Mouse
@@ -232,7 +193,6 @@ export default function WorldPreview() {
               if (gameCanvasRef.current && document.pointerLockElement === gameCanvasRef.current) document.exitPointerLock();
               setEntered(false);
               setReady(false);
-              setCameraMode("world");
               setOpenChestId(null);
             }}
             className="absolute right-3 top-3 min-h-11 cursor-pointer border border-neutral-500 bg-black/85 px-4 font-mono text-xs text-white hover:bg-neutral-800"

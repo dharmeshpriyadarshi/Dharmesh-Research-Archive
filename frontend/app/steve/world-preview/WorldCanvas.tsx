@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useRef, type ComponentRef, type RefObject } from "react";
-import { Canvas, type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import StevePlacement from "./StevePlacement";
 import WorldWalkController from "./WorldWalkController";
@@ -16,13 +16,15 @@ import {
 } from "@react-three/drei";
 
 import { ACTIVE_WORLD } from "./worldConfig";
+import { DEFAULT_SPAWN } from "./worldSpawn";
 
 const WORLD_URL = ACTIVE_WORLD.modelUrl;
 
 export type SurfaceSample = {
   world: [number, number, number];
-  source: [number, number, number];
-  mesh: string;
+  // Optional inspector information is absent for a configured fixed spawn.
+  source?: [number, number, number];
+  mesh?: string;
 };
 
 // Confirmed material names from the exported GLB.
@@ -51,6 +53,7 @@ type CameraMode = "world" | "steve" | "follow";
 
 // TASK 19.1: mouse look. Yaw describes the camera's offset BEHIND Steve.
 export type CameraLook = { yaw: number; pitch: number; initialized: boolean };
+
 
 function PreviewCamera({
   mode,
@@ -84,8 +87,8 @@ function PreviewCamera({
 
     if (mode === "follow" && selected) {
       if (!cameraLook.current.initialized) {
-        cameraLook.current.yaw = (playerRef.current?.rotation.y ?? 0) + Math.PI;
-        cameraLook.current.pitch = 0.48;
+        cameraLook.current.yaw = DEFAULT_SPAWN.cameraYaw;
+        cameraLook.current.pitch = DEFAULT_SPAWN.cameraPitch;
         cameraLook.current.initialized = true;
       }
       if (!wasFocused.current) {
@@ -233,12 +236,10 @@ function PreviewCamera({
 function WorldModel({
   onReady,
   orientation,
-  onSurfaceSample,
   terrainRef,
 }: {
   onReady: () => void;
   orientation: "source" | "upright";
-  onSurfaceSample: (sample: SurfaceSample) => void;
   terrainRef: RefObject<THREE.Group | null>;
 }) {
   const { scene } = useGLTF(WORLD_URL);
@@ -296,33 +297,7 @@ function WorldModel({
             : [0, 0, 0]
         }
       >
-        <primitive
-          object={instance}
-          onClick={(event: ThreeEvent<MouseEvent>) => {
-            if (
-              orientation !== "source" ||
-              !event.nativeEvent.shiftKey
-            ) {
-              return;
-            }
-
-            event.stopPropagation();
-
-            const source = instance.worldToLocal(
-              event.point.clone()
-            );
-
-            onSurfaceSample({
-              world: [
-                event.point.x,
-                event.point.y,
-                event.point.z,
-              ],
-              source: [source.x, source.y, source.z],
-              mesh: event.object.name || "Unnamed mesh",
-            });
-          }}
-        />
+        <primitive object={instance} />
       </group>
     </Center>
   );
@@ -331,7 +306,6 @@ function WorldModel({
 export default function WorldCanvas({
   onReady,
   orientation,
-  onSurfaceSample,
   selected,
   cameraMode,
   chestPlacements,
@@ -343,7 +317,6 @@ export default function WorldCanvas({
 }: {
   onReady: () => void;
   orientation: "source" | "upright";
-  onSurfaceSample: (sample: SurfaceSample) => void;
   selected: SurfaceSample | null;
   cameraMode: CameraMode;
   chestPlacements: readonly ChestPlacement[];
@@ -356,7 +329,11 @@ export default function WorldCanvas({
   const playerRef = useRef<THREE.Group>(null);
   const terrainRef = useRef<THREE.Group>(null);
   const motion = useRef({ moving: false, sprinting: false, airborne: false, verticalSpeed: 0 });
-  const cameraLook = useRef<CameraLook>({ yaw: Math.PI, pitch: 0.48, initialized: false });
+  const cameraLook = useRef<CameraLook>({
+    yaw: DEFAULT_SPAWN.cameraYaw,
+    pitch: DEFAULT_SPAWN.cameraPitch,
+    initialized: false,
+  });
 
   useEffect(() => {
     if (!pointerLocked) return;
@@ -377,7 +354,11 @@ export default function WorldCanvas({
     <Canvas
       onCreated={({ gl }) => onCanvasCreated(gl.domElement)}
       camera={{
-        position: [20, 18, 20],
+        position: [
+          DEFAULT_SPAWN.position[0] + Math.sin(DEFAULT_SPAWN.cameraYaw) * Math.cos(DEFAULT_SPAWN.cameraPitch) * 3.3,
+          DEFAULT_SPAWN.position[1] + 1 + Math.sin(DEFAULT_SPAWN.cameraPitch) * 3.3,
+          DEFAULT_SPAWN.position[2] + Math.cos(DEFAULT_SPAWN.cameraYaw) * Math.cos(DEFAULT_SPAWN.cameraPitch) * 3.3,
+        ],
         fov: 50,
         near: 0.1,
         far: 1000,
@@ -427,7 +408,6 @@ export default function WorldCanvas({
           <WorldModel
             onReady={onReady}
             orientation={orientation}
-            onSurfaceSample={onSurfaceSample}
             terrainRef={terrainRef}
           />
         </Bounds>
@@ -448,7 +428,7 @@ export default function WorldCanvas({
       )}
 
       {orientation === "source" && selected && (
-        <group ref={playerRef} position={selected.world}>
+        <group ref={playerRef} position={selected.world} rotation={[0, DEFAULT_SPAWN.playerYaw, 0]}>
           <Suspense fallback={null}>
             <StevePlacement motion={motion.current} />
           </Suspense>
