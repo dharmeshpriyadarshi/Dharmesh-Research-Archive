@@ -49,14 +49,19 @@ const CUTOUT_MATERIAL_NAMES = new Set([
 
 type CameraMode = "world" | "steve" | "follow";
 
+// TASK 19.1: mouse look. Yaw describes the camera's offset BEHIND Steve.
+export type CameraLook = { yaw: number; pitch: number; initialized: boolean };
+
 function PreviewCamera({
   mode,
   selected,
   playerRef,
+  cameraLook,
 }: {
   mode: CameraMode;
   selected: SurfaceSample | null;
   playerRef: RefObject<THREE.Group | null>;
+  cameraLook: RefObject<CameraLook>;
 }) {
   const { camera } = useThree();
   const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null);
@@ -75,8 +80,14 @@ function PreviewCamera({
   useEffect(() => {
     const controls = controlsRef.current;
     if (!controls) return;
+    if (mode !== "follow") cameraLook.current.initialized = false;
 
     if (mode === "follow" && selected) {
+      if (!cameraLook.current.initialized) {
+        cameraLook.current.yaw = (playerRef.current?.rotation.y ?? 0) + Math.PI;
+        cameraLook.current.pitch = 0.48;
+        cameraLook.current.initialized = true;
+      }
       if (!wasFocused.current) {
         savedWorldView.current = {
           position: camera.position.clone(),
@@ -168,7 +179,7 @@ function PreviewCamera({
     }
 
     wasFocused.current = false;
-  }, [camera, mode, selected, playerRef]);
+  }, [camera, mode, selected, playerRef, cameraLook]);
 
   useFrame((_, elapsed) => {
     if (mode !== "follow" || !playerRef.current) return;
@@ -178,9 +189,9 @@ function PreviewCamera({
     playerRef.current.getWorldPosition(followTarget);
     followTarget.y += 1.0;
 
-    // Reused HouseScene orbit parameters.
-    const yaw = playerRef.current.rotation.y + Math.PI;
-    const pitch = 0.48;
+    // Mouse-controlled third-person orbit, preserving the old follow distance.
+    const yaw = cameraLook.current.yaw;
+    const pitch = cameraLook.current.pitch;
     const distance = 3.3;
 
     const horizontal = Math.cos(pitch) * distance;
@@ -327,6 +338,8 @@ export default function WorldCanvas({
   openChestId,
   onOpenChestIdChange,
   onNearbyChestIdChange,
+  pointerLocked,
+  onCanvasCreated,
 }: {
   onReady: () => void;
   orientation: "source" | "upright";
@@ -337,13 +350,32 @@ export default function WorldCanvas({
   openChestId: ChestId | null;
   onOpenChestIdChange: (id: ChestId | null) => void;
   onNearbyChestIdChange: (id: ChestId | null) => void;
+  pointerLocked: boolean;
+  onCanvasCreated: (canvas: HTMLCanvasElement) => void;
 }) {
   const playerRef = useRef<THREE.Group>(null);
   const terrainRef = useRef<THREE.Group>(null);
   const motion = useRef({ moving: false, sprinting: false, airborne: false, verticalSpeed: 0 });
+  const cameraLook = useRef<CameraLook>({ yaw: Math.PI, pitch: 0.48, initialized: false });
+
+  useEffect(() => {
+    if (!pointerLocked) return;
+    const onMouseMove = (event: MouseEvent) => {
+      // Clamping anomalous deltas protects against sudden camera flips.
+      const dx = THREE.MathUtils.clamp(event.movementX, -140, 140);
+      const dy = THREE.MathUtils.clamp(event.movementY, -140, 140);
+      cameraLook.current.yaw -= dx * 0.0025;
+      cameraLook.current.pitch = THREE.MathUtils.clamp(
+        cameraLook.current.pitch + dy * 0.0025, -0.18, 1.20
+      );
+    };
+    document.addEventListener("mousemove", onMouseMove);
+    return () => document.removeEventListener("mousemove", onMouseMove);
+  }, [pointerLocked]);
 
   return (
     <Canvas
+      onCreated={({ gl }) => onCanvasCreated(gl.domElement)}
       camera={{
         position: [20, 18, 20],
         fov: 50,
@@ -368,12 +400,15 @@ export default function WorldCanvas({
         playerRef={playerRef}
         terrainRef={terrainRef}
         motion={motion.current}
+        inputEnabled={pointerLocked}
+        cameraLook={cameraLook}
       />
 
       <PreviewCamera
         mode={cameraMode}
         selected={selected}
         playerRef={playerRef}
+        cameraLook={cameraLook}
       />
       <FollowCameraOcclusion
         active={cameraMode === "follow" && orientation === "source"}
@@ -407,6 +442,7 @@ export default function WorldCanvas({
             openId={openChestId}
             onOpenChange={onOpenChestIdChange}
             onNearbyChange={onNearbyChestIdChange}
+            keyboardEnabled={pointerLocked && openChestId === null}
           />
         </Suspense>
       )}

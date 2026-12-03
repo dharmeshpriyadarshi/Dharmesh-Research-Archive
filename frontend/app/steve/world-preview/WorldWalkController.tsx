@@ -3,13 +3,15 @@
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import type { SurfaceSample } from "./WorldCanvas";
+import type { CameraLook, SurfaceSample } from "./WorldCanvas";
 import type { ChestPlacement } from "./chestRegistry";
 
 type Motion = { moving: boolean; sprinting: boolean; airborne: boolean; verticalSpeed: number };
 
 type Props = {
   active: boolean;
+  inputEnabled: boolean;
+  cameraLook: RefObject<CameraLook>;
   selected: SurfaceSample | null;
   chestObstacles: readonly ChestPlacement[];
   playerRef: RefObject<THREE.Group | null>;
@@ -38,6 +40,8 @@ const MOVE_KEYS = new Set([
 
 export default function WorldWalkController({
   active,
+  inputEnabled,
+  cameraLook,
   selected,
   chestObstacles,
   playerRef,
@@ -45,7 +49,7 @@ export default function WorldWalkController({
   motion,
 }: Props) {
   const keys = useRef(new Set<string>());
-  const movementBasis = useRef<number | null>(null);
+  const inputEnabledRef = useRef(inputEnabled);
   // TASK 17.4.3B: velocity-driven descent; never teleport down three blocks.
   const verticalVelocity = useRef(0);
   const falling = useRef(false);
@@ -55,6 +59,16 @@ export default function WorldWalkController({
   const horizontalSpeed = useRef(2.4);
   const lastBlockReport = useRef({ reason: "", time: 0 });
 
+  useEffect(() => {
+    inputEnabledRef.current = inputEnabled;
+    if (!inputEnabled) {
+      keys.current.clear();
+      jumpQueued.current = false;
+      motion.moving = false;
+      motion.sprinting = false;
+    }
+  }, [inputEnabled, motion]);
+
   const raycaster = useMemo(() => new THREE.Raycaster(), []);
   const origin = useMemo(() => new THREE.Vector3(), []);
   const direction = useMemo(() => new THREE.Vector3(), []);
@@ -62,7 +76,6 @@ export default function WorldWalkController({
 
   useEffect(() => {
     keys.current.clear();
-    movementBasis.current = null;
     verticalVelocity.current = 0;
     falling.current = false;
     jumpQueued.current = false;
@@ -74,6 +87,7 @@ export default function WorldWalkController({
     if (!active) return;
 
     const onDown = (event: KeyboardEvent) => {
+      if (!inputEnabledRef.current) return;
       const element = event.target;
 
       if (
@@ -104,7 +118,6 @@ export default function WorldWalkController({
 
     const reset = () => {
       keys.current.clear();
-      movementBasis.current = null;
       jumpQueued.current = false;
       motion.moving = false;
       motion.sprinting = false;
@@ -126,7 +139,6 @@ export default function WorldWalkController({
 
   useEffect(() => {
     keys.current.clear();
-    movementBasis.current = null;
     verticalVelocity.current = 0;
     falling.current = false;
     jumpQueued.current = false;
@@ -175,12 +187,10 @@ export default function WorldWalkController({
       Number(keys.current.has("KeyW") || keys.current.has("ArrowUp")) -
       Number(keys.current.has("KeyS") || keys.current.has("ArrowDown"));
     const hasInput = lateral !== 0 || forward !== 0;
-    if (!hasInput) movementBasis.current = null;
 
-    // Keep the established 45-degree steering and backwards movement.
-    const baseline = hasInput
-      ? (movementBasis.current ??= player.rotation.y + Math.PI)
-      : player.rotation.y + Math.PI;
+    // Keep 45-degree steering, but anchor movement to the mouse camera.
+    // This avoids feedback where Steve's changing body yaw turns the controls.
+    const baseline = cameraLook.current.yaw;
     const steer = lateral * Math.PI / 4;
     const backward = forward < 0 ? -1 : 1;
     const faceSide = Math.sin(steer);

@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { INITIAL_ROW_YAW_DEGREES, makeChestPlacements, type ChestId } from "./chestRegistry";
 import type { SurfaceSample } from "./WorldCanvas";
 import MinecraftInventory from "./MinecraftInventory";
@@ -35,6 +35,53 @@ export default function WorldPreview() {
   const chestPlacements = CHEST_PLACEMENTS;
   const [openChestId, setOpenChestId] = useState<ChestId | null>(null);
   const [nearbyChestId, setNearbyChestId] = useState<ChestId | null>(null);
+  // TASK 19.1: mouse look / browser pointer capture. Escape frees the cursor.
+  const gameCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [pointerLocked, setPointerLocked] = useState(false);
+  const [pointerError, setPointerError] = useState("");
+
+  const requestGamePointer = useCallback(() => {
+    const canvas = gameCanvasRef.current;
+    if (!canvas) {
+      setPointerError("Game renderer not ready. Try Resume Game again.");
+      return;
+    }
+    setPointerError("");
+    try {
+      // Must run synchronously from a click/Space gesture; never from an effect.
+      const result = canvas.requestPointerLock();
+      Promise.resolve(result).catch(() => {
+        setPointerError("Mouse capture was blocked. Click Resume Game to retry.");
+      });
+    } catch {
+      setPointerError("Mouse capture unavailable in this browser.");
+    }
+  }, []);
+
+  useEffect(() => {
+    const synchronize = () => {
+      setPointerLocked(Boolean(gameCanvasRef.current) && document.pointerLockElement === gameCanvasRef.current);
+    };
+    const pointerFailure = () => setPointerError("Mouse capture failed. Click Resume Game to retry.");
+    const blockWheelWhilePlaying = (event: WheelEvent) => {
+      if (gameCanvasRef.current && document.pointerLockElement === gameCanvasRef.current) event.preventDefault();
+    };
+    document.addEventListener("pointerlockchange", synchronize);
+    document.addEventListener("pointerlockerror", pointerFailure);
+    document.addEventListener("wheel", blockWheelWhilePlaying, { passive: false });
+    return () => {
+      document.removeEventListener("pointerlockchange", synchronize);
+      document.removeEventListener("pointerlockerror", pointerFailure);
+      document.removeEventListener("wheel", blockWheelWhilePlaying);
+    };
+  }, []);
+
+  useEffect(() => {
+    // Inventory needs a free cursor; closing it does not recapture without a click.
+    if (openChestId !== null && gameCanvasRef.current && document.pointerLockElement === gameCanvasRef.current) {
+      document.exitPointerLock();
+    }
+  }, [openChestId]);
   const activeChest = chestPlacements.find((chest) => chest.id === openChestId);
   const nearChest = chestPlacements.find((chest) => chest.id === nearbyChestId);
 
@@ -100,6 +147,8 @@ export default function WorldPreview() {
             openChestId={openChestId}
             onOpenChestIdChange={setOpenChestId}
             onNearbyChestIdChange={setNearbyChestId}
+            pointerLocked={pointerLocked}
+            onCanvasCreated={(canvas) => { gameCanvasRef.current = canvas; }}
           />
 
           <div
@@ -111,6 +160,7 @@ export default function WorldPreview() {
               type="button"
               aria-pressed={cameraMode === "world"}
               onClick={() => {
+                if (gameCanvasRef.current && document.pointerLockElement === gameCanvasRef.current) document.exitPointerLock();
                 setCameraMode("world");
                 setOpenChestId(null);
               }}
@@ -124,7 +174,10 @@ export default function WorldPreview() {
               type="button"
               aria-pressed={cameraMode === "follow"}
               disabled={!surfaceSample}
-              onClick={() => setCameraMode("follow")}
+              onClick={() => {
+                setCameraMode("follow");
+                requestGamePointer();
+              }}
               className={cameraMode === "follow"
                 ? "min-h-11 border border-white bg-white px-3 font-mono text-xs text-black"
                 : "min-h-11 border border-neutral-500 px-3 font-mono text-xs text-white hover:bg-neutral-800 focus-visible:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50"}
@@ -146,11 +199,11 @@ export default function WorldPreview() {
             {cameraMode === "world" ? (
               <span>Shift-click grass to place Steve, then select Play / Follow.</span>
             ) : (
-              <span>WASD / Arrows: move | Shift: sprint | Space: jump | E: open chest | Esc: close inventory</span>
+              <span>Mouse: look | WASD / Arrows: move | Shift: sprint | Space: jump | E: chest | Esc: free cursor</span>
             )}
           </div>
 
-          {nearChest && !openChestId && cameraMode === "follow" && (
+          {nearChest && pointerLocked && !openChestId && cameraMode === "follow" && (
             <div className="pointer-events-none absolute bottom-20 left-1/2 z-20 -translate-x-1/2 border border-amber-300/80 bg-black/90 px-4 py-3 font-mono text-sm text-amber-200">
               Press E — Open {nearChest.label}
             </div>
@@ -159,12 +212,28 @@ export default function WorldPreview() {
             <MinecraftInventory chest={activeChest} onClose={() => setOpenChestId(null)} />
           )}
 
+          {cameraMode === "follow" && !pointerLocked && !openChestId && ready && (
+            <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+              <div className="pointer-events-auto max-w-[90%] border border-neutral-500 bg-black/90 p-4 text-center text-white">
+                <p className="mb-2 font-mono text-sm">Mouse is free — Steve remains in the world.</p>
+                <button type="button" onClick={requestGamePointer}
+                  className="min-h-11 border border-amber-300 px-5 py-2 font-mono text-sm text-amber-200 hover:bg-neutral-800">
+                  Resume Game — Capture Mouse
+                </button>
+                <p className="mt-2 font-mono text-xs text-neutral-400">Press Esc during gameplay to release your cursor.</p>
+                {pointerError && <p role="alert" className="mt-2 text-xs text-red-300">{pointerError}</p>}
+              </div>
+            </div>
+          )}
+
           <button
             type="button"
             onClick={() => {
+              if (gameCanvasRef.current && document.pointerLockElement === gameCanvasRef.current) document.exitPointerLock();
               setEntered(false);
               setReady(false);
               setCameraMode("world");
+              setOpenChestId(null);
             }}
             className="absolute right-3 top-3 min-h-11 cursor-pointer border border-neutral-500 bg-black/85 px-4 font-mono text-xs text-white hover:bg-neutral-800"
           >

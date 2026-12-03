@@ -13,6 +13,7 @@ type Props = {
   placements: readonly ChestPlacement[];
   playerRef: RefObject<THREE.Group | null>;
   active: boolean;
+  keyboardEnabled: boolean;
   openId: ChestId | null;
   onOpenChange: (id: ChestId | null) => void;
   onNearbyChange: (id: ChestId | null) => void;
@@ -139,7 +140,7 @@ function ChestModel({ chest, open }: { chest: ChestPlacement; open: boolean }) {
 }
 
 export default function PortfolioChestRow({
-  placements, playerRef, active, openId, onOpenChange, onNearbyChange,
+  placements, playerRef, active, keyboardEnabled, openId, onOpenChange, onNearbyChange,
 }: Props) {
   const nearest = useRef<ChestId | null>(null);
   const playerPos = useMemo(() => new THREE.Vector3(), []);
@@ -181,7 +182,7 @@ export default function PortfolioChestRow({
     const keyDown = (event: KeyboardEvent) => {
       const target = event.target;
       if (target instanceof HTMLElement && target.closest("input,textarea,select,[contenteditable]")) return;
-      if (event.code === "KeyE" && !event.repeat && nearest.current) {
+      if (event.code === "KeyE" && keyboardEnabled && !event.repeat && nearest.current) {
         event.preventDefault();
         onOpenChange(openId === nearest.current ? null : nearest.current);
       } else if (event.code === "Escape" && openId) {
@@ -191,7 +192,7 @@ export default function PortfolioChestRow({
     };
     window.addEventListener("keydown", keyDown);
     return () => window.removeEventListener("keydown", keyDown);
-  }, [active, openId, onOpenChange]);
+  }, [active, keyboardEnabled, openId, onOpenChange]);
 
   return (
     <group>
