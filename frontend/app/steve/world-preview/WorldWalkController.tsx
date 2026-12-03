@@ -4,13 +4,14 @@ import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { SurfaceSample } from "./WorldCanvas";
+import type { ChestPlacement } from "./chestRegistry";
 
 type Motion = { moving: boolean; sprinting: boolean; airborne: boolean; verticalSpeed: number };
 
 type Props = {
   active: boolean;
   selected: SurfaceSample | null;
-  chestPosition: [number, number, number] | null;
+  chestObstacles: readonly ChestPlacement[];
   playerRef: RefObject<THREE.Group | null>;
   terrainRef: RefObject<THREE.Group | null>;
   motion: Motion;
@@ -38,7 +39,7 @@ const MOVE_KEYS = new Set([
 export default function WorldWalkController({
   active,
   selected,
-  chestPosition,
+  chestObstacles,
   playerRef,
   terrainRef,
   motion,
@@ -357,27 +358,32 @@ export default function WorldWalkController({
         reportBlock("obstacle", { mesh: obstacle.object.name, distance: obstacle.distance });
       }
     }
-    // TASK 18.2B: chest-shaped horizontal body blocker.
-    // The chest is not in terrainRef; it must be tested separately.
-    // Reject inward movement while permitting a player who starts close to
-    // the chest to move out. Vertical gravity remains untouched.
-    if (hasInput && !horizontalBlocked && chestPosition) {
-      const chestRadius = 0.68; // ~0.5 block chest + Steve's body clearance
-      const chestHeight = 1.05;
-      const sameLevel = feet < chestPosition[1] + chestHeight &&
-        feet + 1.65 > chestPosition[1] + 0.03;
-      if (sameLevel) {
-        const before = Math.hypot(
-          player.position.x - chestPosition[0],
-          player.position.z - chestPosition[2]
-        );
-        const after = Math.hypot(
-          nextX - chestPosition[0],
-          nextZ - chestPosition[2]
-        );
-        if (after < chestRadius &&
-            (before >= chestRadius || after < before - 0.001)) {
+    // Task 18.3D: independently block all five category chests.
+    // Conservative horizontal footprint; gravity and vertical motion are untouched.
+    if (hasInput && !horizontalBlocked) {
+      for (const chest of chestObstacles) {
+        const sameLevel = feet < chest.position[1] + 1.05 &&
+          feet + 1.65 > chest.position[1] + 0.03;
+        if (!sameLevel) continue;
+        const c = Math.cos(chest.modelYaw);
+        const s = Math.sin(chest.modelYaw);
+        const clearanceToChest = (x: number, z: number) => {
+          const dx = x - chest.position[0];
+          const dz = z - chest.position[2];
+          const lx = dx * c - dz * s;
+          const lz = dx * s + dz * c;
+          return Math.hypot(
+            Math.max(0, Math.abs(lx) - chest.halfWidth),
+            Math.max(0, Math.abs(lz) - chest.halfDepth)
+          );
+        };
+        const before = clearanceToChest(player.position.x, player.position.z);
+        const after = clearanceToChest(nextX, nextZ);
+        const playerRadius = 0.27;
+        if (after < playerRadius &&
+            (before >= playerRadius || after < before - 0.001)) {
           horizontalBlocked = true;
+          break;
         }
       }
     }

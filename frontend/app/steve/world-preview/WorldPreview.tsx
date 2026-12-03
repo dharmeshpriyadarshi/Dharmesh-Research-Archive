@@ -2,7 +2,9 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useState } from "react";
+import { INITIAL_ROW_YAW_DEGREES, makeChestPlacements, type ChestId } from "./chestRegistry";
 import type { SurfaceSample } from "./WorldCanvas";
+import MinecraftInventory from "./MinecraftInventory";
 
 const WorldCanvas = dynamic(() => import("./WorldCanvas"), {
   ssr: false,
@@ -16,32 +18,25 @@ const WorldCanvas = dynamic(() => import("./WorldCanvas"), {
   ),
 });
 
+// Browser-approved chest layout: row faces 0°, four singles on side -1.
+// Keep these settings out of the visitor UI, but editable in chestRegistry.ts.
+const CHEST_PLACEMENTS = makeChestPlacements(INITIAL_ROW_YAW_DEGREES, -1);
+
 export default function WorldPreview() {
   const [entered, setEntered] = useState(false);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
-  const [orientation, setOrientation] = useState<
-    "source" | "upright"
-  >("source");
+  // Production preview always uses the GLB source orientation.
+  const orientation = "source" as const;
   const [surfaceSample, setSurfaceSample] =
     useState<SurfaceSample | null>(null);
   const [cameraMode, setCameraMode] =
-    useState<"world" | "steve" | "follow">("world");
-  const [placingChest, setPlacingChest] = useState(false);
-  const [chestSample, setChestSample] = useState<SurfaceSample | null>(null);
-  const [chestOpen, setChestOpen] = useState(false);
-  const [chestNearby, setChestNearby] = useState(false);
-
-  const handleSurfaceSample = useCallback((sample: SurfaceSample) => {
-    if (placingChest) {
-      setChestSample(sample);
-      setPlacingChest(false);
-      setChestOpen(false);
-      setChestNearby(false);
-    } else {
-      setSurfaceSample(sample);
-    }
-  }, [placingChest]);
+    useState<"world" | "follow">("world");
+  const chestPlacements = CHEST_PLACEMENTS;
+  const [openChestId, setOpenChestId] = useState<ChestId | null>(null);
+  const [nearbyChestId, setNearbyChestId] = useState<ChestId | null>(null);
+  const activeChest = chestPlacements.find((chest) => chest.id === openChestId);
+  const nearChest = chestPlacements.find((chest) => chest.id === nearbyChestId);
 
   const onReady = useCallback(() => {
     setReady(true);
@@ -71,12 +66,12 @@ export default function WorldPreview() {
       {!entered ? (
         <div className="flex min-h-[350px] flex-col items-center justify-center gap-5 p-8 text-center">
           <h2 className="text-xl font-bold text-neutral-100">
-            Inspect the new environment
+            Explore Soulwitch&apos;s World
           </h2>
 
           <p className="max-w-lg text-sm text-neutral-300">
-            Load the converted world, inspect its buildings,
-            terrain and interiors, and test the camera view.
+            Explore the world as Steve and discover five portfolio chests.
+            Each chest opens a Minecraft-style inventory.
           </p>
 
           <button
@@ -98,119 +93,45 @@ export default function WorldPreview() {
           <WorldCanvas
             onReady={onReady}
             orientation={orientation}
-            onSurfaceSample={handleSurfaceSample}
+            onSurfaceSample={setSurfaceSample}
             selected={surfaceSample}
             cameraMode={cameraMode}
-            chestSample={chestSample}
-            chestOpen={chestOpen}
-            onChestOpenChange={setChestOpen}
-            onChestNearbyChange={setChestNearby}
+            chestPlacements={chestPlacements}
+            openChestId={openChestId}
+            onOpenChestIdChange={setOpenChestId}
+            onNearbyChestIdChange={setNearbyChestId}
           />
 
           <div
             role="group"
-            aria-label="World orientation comparison"
-            className="absolute left-3 top-3 z-10 flex gap-2 border border-neutral-500 bg-black/90 p-2"
-          >
-            <button
-              type="button"
-              aria-pressed={orientation === "source"}
-              onClick={() => {
-                setOrientation("source");
-                setSurfaceSample(null);
-                setCameraMode("world");
-              }}
-              className={
-                orientation === "source"
-                  ? "min-h-11 border border-white bg-white px-3 font-mono text-xs text-black"
-                  : "min-h-11 border border-neutral-500 px-3 font-mono text-xs text-white hover:bg-neutral-700 focus-visible:bg-neutral-700"
-              }
-            >
-              Source Axes
-            </button>
-
-            <button
-              type="button"
-              aria-pressed={orientation === "upright"}
-              onClick={() => {
-                setOrientation("upright");
-                setSurfaceSample(null);
-                setCameraMode("world");
-              }}
-              className={
-                orientation === "upright"
-                  ? "min-h-11 border border-white bg-white px-3 font-mono text-xs text-black"
-                  : "min-h-11 border border-neutral-500 px-3 font-mono text-xs text-white hover:bg-neutral-700 focus-visible:bg-neutral-700"
-              }
-            >
-              Upright Test
-            </button>
-          </div>
-
-          <div
-            role="group"
-            aria-label="Preview camera mode"
-            className="absolute left-3 top-20 z-10 flex gap-2 border border-neutral-500 bg-black/90 p-2"
+            aria-label="Explore or play"
+            className="absolute left-3 top-3 z-10 flex flex-wrap gap-2 border border-neutral-500 bg-black/90 p-2"
           >
             <button
               type="button"
               aria-pressed={cameraMode === "world"}
-              onClick={() => setCameraMode("world")}
-              className={
-                cameraMode === "world"
-                  ? "min-h-11 border border-white bg-white px-3 font-mono text-xs text-black"
-                  : "min-h-11 border border-neutral-500 px-3 font-mono text-xs text-white hover:bg-neutral-700 focus-visible:bg-neutral-700"
-              }
+              onClick={() => {
+                setCameraMode("world");
+                setOpenChestId(null);
+              }}
+              className={cameraMode === "world"
+                ? "min-h-11 border border-white bg-white px-3 font-mono text-xs text-black"
+                : "min-h-11 border border-neutral-500 px-3 font-mono text-xs text-white hover:bg-neutral-800 focus-visible:bg-neutral-800"}
             >
-              World View
+              Place Steve / World View
             </button>
-
-            <button
-              type="button"
-              aria-pressed={cameraMode === "steve"}
-              disabled={orientation !== "source" || !surfaceSample}
-              title="Shift-click the terrain first to select Steve's position"
-              onClick={() => setCameraMode("steve")}
-              className={
-                cameraMode === "steve"
-                  ? "min-h-11 border border-white bg-white px-3 font-mono text-xs text-black"
-                  : "min-h-11 border border-neutral-500 px-3 font-mono text-xs text-white hover:bg-neutral-700 focus-visible:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
-              }
-            >
-              Focus Steve
-            </button>
-
             <button
               type="button"
               aria-pressed={cameraMode === "follow"}
-              disabled={orientation !== "source" || !surfaceSample}
+              disabled={!surfaceSample}
               onClick={() => setCameraMode("follow")}
-              className={
-                cameraMode === "follow"
-                  ? "min-h-11 border border-white bg-white px-3 font-mono text-xs text-black"
-                  : "min-h-11 border border-neutral-500 px-3 font-mono text-xs text-white hover:bg-neutral-700 focus-visible:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
-              }
+              className={cameraMode === "follow"
+                ? "min-h-11 border border-white bg-white px-3 font-mono text-xs text-black"
+                : "min-h-11 border border-neutral-500 px-3 font-mono text-xs text-white hover:bg-neutral-800 focus-visible:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50"}
             >
               Play / Follow
             </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              setPlacingChest((value) => !value);
-              setCameraMode("world");
-              setChestOpen(false);
-            }}
-            className="absolute left-3 top-40 z-10 min-h-11 border border-amber-300/70 bg-black/90 px-4 py-2 font-mono text-xs text-amber-200 hover:bg-neutral-800"
-          >
-            {placingChest ? "Cancel chest placement" : "Place test chest"}
-          </button>
-          {placingChest && (
-            <p className="pointer-events-none absolute left-3 top-56 z-10 max-w-xs bg-black/90 p-2 font-mono text-xs text-white">
-              Shift-click a flat surface where the test chest should stand.
-            </p>
-          )}
 
           {!ready && (
             <div
@@ -221,71 +142,21 @@ export default function WorldPreview() {
             </div>
           )}
 
-          <div
-            role="status"
-            aria-live="polite"
-            className="pointer-events-none absolute bottom-3 right-3 max-w-[min(90%,360px)] border border-neutral-600 bg-black/90 p-3 font-mono text-xs leading-relaxed text-white"
-          >
-            <p className="mb-1 font-bold">
-              Surface Inspector
-            </p>
-
-            {orientation !== "source" ? (
-              <p>Switch to Source Axes to sample.</p>
-            ) : surfaceSample ? (
-              <>
-                <p>
-                  Preview XYZ:{" "}
-                  {surfaceSample.world
-                    .map((value) => value.toFixed(2))
-                    .join(", ")}
-                </p>
-                <p>
-                  GLB-local XYZ:{" "}
-                  {surfaceSample.source
-                    .map((value) => value.toFixed(2))
-                    .join(", ")}
-                </p>
-                <p>Mesh: {surfaceSample.mesh}</p>
-              </>
+          <div className="pointer-events-none absolute bottom-3 left-3 max-w-[min(80%,520px)] bg-black/80 px-3 py-2 font-mono text-xs leading-relaxed text-white">
+            {cameraMode === "world" ? (
+              <span>Shift-click grass to place Steve, then select Play / Follow.</span>
             ) : (
-              <p>Shift + click a flat patch of ground.</p>
+              <span>WASD / Arrows: move | Shift: sprint | Space: jump | E: open chest | Esc: close inventory</span>
             )}
           </div>
 
-          <div className="pointer-events-none absolute bottom-3 left-3 bg-black/80 px-3 py-2 font-mono text-xs text-white">
-            <span className="block">
-              {cameraMode === "follow"
-                ? "WASD / Arrows: walk | Esc: use other camera modes"
-                : "Drag: rotate | Scroll: zoom | Right-drag: pan"}
-            </span>
-            <span className="mt-1 block text-neutral-300">
-              {orientation === "source"
-                ? "GLB source orientation"
-                : "Experimental +90 degree X-axis rotation"}
-            </span>
-          </div>
-
-          {chestNearby && !chestOpen && cameraMode === "follow" && (
-            <div className="pointer-events-none absolute bottom-20 left-1/2 z-20 -translate-x-1/2 border border-amber-300 bg-black/90 px-4 py-3 font-mono text-sm text-amber-200">
-              Press E — Open Research Chest
+          {nearChest && !openChestId && cameraMode === "follow" && (
+            <div className="pointer-events-none absolute bottom-20 left-1/2 z-20 -translate-x-1/2 border border-amber-300/80 bg-black/90 px-4 py-3 font-mono text-sm text-amber-200">
+              Press E — Open {nearChest.label}
             </div>
           )}
-          {chestOpen && (
-            <div role="dialog" aria-label="Research category prototype" aria-modal="true" className="absolute inset-0 z-30 flex items-center justify-center bg-black/75 p-4">
-              <div className="w-full max-w-lg border border-amber-300/70 bg-neutral-950 p-6 text-neutral-100 shadow-xl">
-                <p className="mb-2 font-mono text-xs uppercase tracking-widest text-amber-300">Portfolio Chest · Prototype</p>
-                <h2 className="mb-3 text-2xl font-semibold">Research Projects</h2>
-                <p className="mb-4 text-sm text-neutral-300">This is a test category panel. The final categories and links will be added after chest interactions are validated.</p>
-                <ul className="mb-5 list-disc space-y-1 pl-5 text-sm text-neutral-200">
-                  <li>ECOSIMULATE — pollution mitigation simulation study</li>
-                  <li>Veridian — multi-city air-quality forecasting research</li>
-                </ul>
-                <button type="button" onClick={() => setChestOpen(false)} className="min-h-11 border border-neutral-500 px-4 py-2 font-mono text-sm hover:bg-neutral-800">
-                  Close Chest (Esc)
-                </button>
-              </div>
-            </div>
+          {activeChest && (
+            <MinecraftInventory chest={activeChest} onClose={() => setOpenChestId(null)} />
           )}
 
           <button

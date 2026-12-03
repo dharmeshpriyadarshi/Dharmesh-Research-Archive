@@ -6,7 +6,8 @@ import * as THREE from "three";
 import StevePlacement from "./StevePlacement";
 import WorldWalkController from "./WorldWalkController";
 import FollowCameraOcclusion from "./FollowCameraOcclusion";
-import AnimatedProjectChest from "./AnimatedProjectChest";
+import PortfolioChestRow from "./PortfolioChestRow";
+import type { ChestId, ChestPlacement } from "./chestRegistry";
 import {
   Bounds,
   Center,
@@ -322,20 +323,20 @@ export default function WorldCanvas({
   onSurfaceSample,
   selected,
   cameraMode,
-  chestSample,
-  chestOpen,
-  onChestOpenChange,
-  onChestNearbyChange,
+  chestPlacements,
+  openChestId,
+  onOpenChestIdChange,
+  onNearbyChestIdChange,
 }: {
   onReady: () => void;
   orientation: "source" | "upright";
   onSurfaceSample: (sample: SurfaceSample) => void;
   selected: SurfaceSample | null;
   cameraMode: CameraMode;
-  chestSample: SurfaceSample | null;
-  chestOpen: boolean;
-  onChestOpenChange: (open: boolean) => void;
-  onChestNearbyChange: (near: boolean) => void;
+  chestPlacements: readonly ChestPlacement[];
+  openChestId: ChestId | null;
+  onOpenChestIdChange: (id: ChestId | null) => void;
+  onNearbyChestIdChange: (id: ChestId | null) => void;
 }) {
   const playerRef = useRef<THREE.Group>(null);
   const terrainRef = useRef<THREE.Group>(null);
@@ -361,9 +362,9 @@ export default function WorldCanvas({
       />
 
       <WorldWalkController
-        active={cameraMode === "follow" && orientation === "source"}
+        active={cameraMode === "follow" && orientation === "source" && openChestId === null}
         selected={selected}
-        chestPosition={chestSample?.world ?? null}
+        chestObstacles={chestPlacements}
         playerRef={playerRef}
         terrainRef={terrainRef}
         motion={motion.current}
@@ -397,15 +398,15 @@ export default function WorldCanvas({
         </Bounds>
       </Suspense>
 
-      {orientation === "source" && chestSample && (
+      {orientation === "source" && (
         <Suspense fallback={null}>
-          <AnimatedProjectChest
-            position={chestSample.world}
+          <PortfolioChestRow
+            placements={chestPlacements}
             playerRef={playerRef}
             active={cameraMode === "follow" && Boolean(selected)}
-            open={chestOpen}
-            onOpenChange={onChestOpenChange}
-            onNearChange={onChestNearbyChange}
+            openId={openChestId}
+            onOpenChange={onOpenChestIdChange}
+            onNearbyChange={onNearbyChestIdChange}
           />
         </Suspense>
       )}
