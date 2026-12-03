@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import ProjectCarousel from "./components/ProjectCarousel";
 
 import VoxelCard from "./components/VoxelCard";
@@ -35,7 +36,7 @@ async function getProjects(): Promise<Project[]> {
     process.env.BACKEND_API_URL || "http://127.0.0.1:8000";
 
   const response = await fetch(`${apiUrl}/api/projects/`, {
-    cache: "no-store",
+    next: { revalidate: 300 },
   });
 
   if (!response.ok) {
@@ -51,7 +52,7 @@ async function getResearchPapers(): Promise<ResearchPaper[] | null> {
 
   try {
     const response = await fetch(`${apiUrl}/api/research-papers/`, {
-      cache: "no-store",
+      next: { revalidate: 300 },
     });
 
     if (!response.ok) {
@@ -90,6 +91,7 @@ const PERSONAL_PROJECT_SLUGS = new Set([
 ]);
 
 export default async function PortfolioRoot() {
+  await connection();
   const [projects, papers] = await Promise.all([
     getProjects(),
     getResearchPapers(),
