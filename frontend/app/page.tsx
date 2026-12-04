@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { connection } from "next/server";
 import ProjectCarousel from "./components/ProjectCarousel";
 
@@ -147,11 +148,27 @@ export default async function PortfolioRoot() {
           Computer Science Graduate | Applied Machine Learning Research
         </p>
 
-        <p className="mt-5 max-w-2xl text-sm text-gray-600">
-          A technical archive documenting research,
-          computational experiments, machine learning
-          systems, and software architectures.
-        </p>
+        <div className="mt-5 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
+          <p className="max-w-2xl text-sm text-gray-600">
+            A technical archive documenting research,
+            computational experiments, machine learning
+            systems, and software architectures.
+          </p>
+
+          <nav
+            aria-label="Alternate portfolio experience"
+            className="shrink-0 self-end sm:self-auto"
+          >
+            <Link
+              href="/steve"
+              prefetch={false}
+              aria-label="Enter the Steve portfolio experience"
+              className="archive-mode-switch inline-flex min-h-11 items-center border border-black px-4 py-2 font-mono text-xs text-black transition-colors duration-200 hover:bg-black hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              The Steve Way
+            </Link>
+          </nav>
+        </div>
       </header>
 
       <section className="mb-14 lg:mb-16">
