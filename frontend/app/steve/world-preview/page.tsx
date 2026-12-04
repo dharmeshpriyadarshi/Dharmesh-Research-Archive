@@ -1,6 +1,6 @@
 ﻿import type { Metadata } from "next";
 import Link from "next/link";
-import WorldPreview from "./WorldPreview";
+import DesktopWorldGate from "../DesktopWorldGate";
 
 export const metadata: Metadata = {
   title: "Soulwitch's World | Steve Mode Preview",
@@ -35,7 +35,7 @@ export default function WorldPreviewPage() {
         </Link>
       </header>
 
-      <WorldPreview />
+      <DesktopWorldGate />
     </main>
   );
 }

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import WorldPreview from "./world-preview/WorldPreview";
+import DesktopWorldGate from "./DesktopWorldGate";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -50,7 +50,7 @@ export default function StevePage() {
         </header>
 
         <section aria-label="Soulwitch's World experience" className="mt-0">
-          <WorldPreview />
+          <DesktopWorldGate />
         </section>
       </div>
     </main>
