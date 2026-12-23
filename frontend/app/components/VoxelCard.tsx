@@ -22,6 +22,7 @@ interface Project {
 }
 
 const PROJECT_PERIOD_LABELS: Record<string, string> = {
+  "1380": "Dec 2026",
   "ecosimulate": "2025",
   "veridian-aqi": "Early 2026",
   "dialect-align": "2026",
@@ -41,10 +42,11 @@ export default function VoxelCard({
   const metrics = project.metrics ?? [];
   const components = project.components ?? [];
   const isPlanned = project.status === "Planned";
+  const isPrivateCaseStudy = project.slug === "1380";
 
   return (
     <Link
-      href={`/research/${project.slug}`}
+      href={isPrivateCaseStudy ? "/projects/1380" : `/research/${project.slug}`}
       aria-label={`View ${category} project: ${project.title}`}
       className="voxel-link"
     >
@@ -70,7 +72,7 @@ export default function VoxelCard({
               )}
 
               <span className="voxel-status">
-                {project.status}
+                {isPrivateCaseStudy ? "Private Release" : project.status}
               </span>
             </div>
           </div>
@@ -126,13 +128,15 @@ export default function VoxelCard({
           </div>
 
           <span className="voxel-open">
-            {category === "personal"
-              ? isPlanned
-                ? "VIEW PROJECT CONCEPT"
-                : "OPEN PROJECT"
-              : isPlanned
-                ? "VIEW RESEARCH PROPOSAL"
-                : "OPEN RESEARCH"}{" \u2192"}
+            {isPrivateCaseStudy
+              ? "VIEW CASE STUDY"
+              : category === "personal"
+                ? isPlanned
+                  ? "VIEW PROJECT CONCEPT"
+                  : "OPEN PROJECT"
+                : isPlanned
+                  ? "VIEW RESEARCH PROPOSAL"
+                  : "OPEN RESEARCH"}{" \u2192"}
           </span>
         </div>
       </article>
