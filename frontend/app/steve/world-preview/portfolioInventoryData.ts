@@ -285,6 +285,54 @@ export const PORTFOLIO_ITEMS: Readonly<Record<ChestId, readonly PortfolioItem[]>
   ],
   "personal-projects": [
     {
+      "id": "1380",
+      "title": "138:0",
+      "status": "Privately deployed · v1.0.0 (December 2026)",
+      "motif": "book",
+      "summary": "Private full-stack PWA for conversations, personal journals and collaborative planning.",
+      "overview": "138:0 is an independently developed, restricted-membership web application. Its architecture combines React and TypeScript with Supabase authentication, PostgreSQL row-level security, private media storage and realtime interactions. Its source repository and deployment are intentionally private.",
+      "sections": [
+        {
+          "heading": "Communication and planning",
+          "paragraphs": [
+            "Persistent conversations, personal journals, shared writing, calendar events, daily plans and historical progress are organized within one installable application."
+          ]
+        },
+        {
+          "heading": "Authorization and collaboration",
+          "paragraphs": [
+            "Database-enforced membership and ownership rules protect private and shared data. Revision checks, transactions and idempotent acknowledgments help manage conflicting updates and retries."
+          ]
+        },
+        {
+          "heading": "Verified initial release",
+          "paragraphs": [
+            "The December 2026 v1.0.0 release recorded 407 passing regression tests, 10/10 reported live-production acceptance checks and 8/8 installed-app checks.",
+            "Two encrypted backup baselines were integrity-verified. Full isolated restoration and automated cloud-backup scheduling were not completed features of that release."
+          ]
+        },
+        {
+          "heading": "Access",
+          "paragraphs": [
+            "The application and source repository are private. The public engineering case study describes implementation decisions without exposing personal content or live access."
+          ]
+        }
+      ],
+      "tags": [
+        "React",
+        "TypeScript",
+        "Supabase",
+        "PostgreSQL",
+        "PWA"
+      ],
+      "links": [
+        {
+          "label": "Read public engineering case study",
+          "url": "/projects/1380"
+        }
+      ]
+    },
+    {
       "id": "brackets",
       "title": "Brackets",
       "status": "In progress · mobile app prototype",

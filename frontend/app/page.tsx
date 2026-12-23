@@ -71,25 +71,50 @@ const PROJECT_DISPLAY_ORDER: Record<string, number> = {
   "veridian-aqi": 1,
   "dialect-align": 2,
   "studying-redhead": 3,
-  "brackets": 4,
-  "on-top-of-spotify": 5,
-  "koshi-reach": 6,
-  "aerocausal": 7,
-  "aqua-sentinel": 8,
-  "digital-twin": 9,
+  "1380": 4,
+  "brackets": 5,
+  "on-top-of-spotify": 6,
+  "koshi-reach": 7,
+  "aerocausal": 8,
+  "aqua-sentinel": 9,
+  "digital-twin": 10,
 };
 
 const PROJECT_STATUS_ORDER: Record<string, number> = {
   "Completed": 0,
+  "Deployed": 0,
   "In Progress": 1,
   "Planned": 2,
 };
 
 const PERSONAL_PROJECT_SLUGS = new Set([
+  "1380",
   "on-top-of-spotify",
   "brackets",
   "digital-twin",
 ]);
+
+// 138:0 is a private application, not a public API or GitHub project.
+// Keep the public case-study card self-contained; do not mutate hosted data.
+// If a canonical API record is added later, prefer it without duplicating the card.
+const PRIVATE_1380_CASE_STUDY: Project = {
+  id: "curated-public-case-study-1380",
+  slug: "1380",
+  title: "138:0 — Private Communication & Planning Platform",
+  status: "Deployed",
+  abstract:
+    "A private full-stack PWA for conversations, journaling and shared routines. " +
+    "Built with PostgreSQL authorization and revision-safe collaboration; " +
+    "407 regression tests passed at its v1.0.0 release.",
+  components: [
+    { id: -13801, category: "Framework", name: "React" },
+    { id: -13802, category: "Language", name: "TypeScript" },
+    { id: -13803, category: "Infrastructure", name: "Supabase" },
+    { id: -13804, category: "Database", name: "PostgreSQL" },
+    { id: -13805, category: "Framework", name: "Vite" },
+  ],
+  metrics: [],
+};
 
 export default async function PortfolioRoot() {
   await connection();
@@ -98,7 +123,11 @@ export default async function PortfolioRoot() {
     getResearchPapers(),
   ]);
 
-  const orderedProjects = [...projects].sort((a, b) => {
+  const displayProjects = projects.some((project) => project.slug === "1380")
+    ? projects
+    : [...projects, PRIVATE_1380_CASE_STUDY];
+
+  const orderedProjects = [...displayProjects].sort((a, b) => {
     const statusA = PROJECT_STATUS_ORDER[a.status] ?? 3;
     const statusB = PROJECT_STATUS_ORDER[b.status] ?? 3;
 
@@ -124,7 +153,7 @@ export default async function PortfolioRoot() {
 
   const skills = Array.from(
     new Map(
-      projects.filter((project) => project.status !== "Planned").flatMap((project) =>
+      displayProjects.filter((project) => project.status !== "Planned").flatMap((project) =>
         project.components.map(
           (component) =>
             [component.name.toLowerCase(), component.name] as const
