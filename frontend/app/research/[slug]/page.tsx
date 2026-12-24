@@ -64,7 +64,7 @@ export default async function ResearchProjectPage({ params }: PageProps) {
           </h1>
 
           <span className="bg-gray-100 px-3 py-1 font-mono text-sm uppercase text-gray-800">
-            {project.status}
+            {project.slug === "brackets" ? "On Hold" : project.status}
           </span>
         </div>
 
@@ -92,7 +92,14 @@ export default async function ResearchProjectPage({ params }: PageProps) {
 
       <article className="research-content max-w-none">
         <MDXRemote
-          source={project.content}
+          source={
+            project.slug === "brackets"
+              ? project.content.replace(
+                  "Development remains ongoing.",
+                  "Development is currently on hold."
+                )
+              : project.content
+          }
           options={{
             mdxOptions: {
               remarkPlugins: [remarkGfm, remarkMath],
