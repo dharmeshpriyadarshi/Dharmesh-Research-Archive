@@ -1,4 +1,5 @@
 import ProjectCarousel from "./ProjectCarousel";
+import ContactEmailActions from "./ContactEmailActions";
 
 interface Proposal {
   slug: string;
@@ -157,20 +158,16 @@ export default function IdeasAndProposals() {
                   </h3>
                   <p className="mt-4 text-sm text-gray-700">
                     Interested in a project, a research idea, or a
-                    possible collaboration? This is where visitors
-                    will be able to reach me.
+                    possible collaboration? Choose one of the contact
+                    options below to get in touch.
                   </p>
 
+                  {publicEmail && (
+                    <ContactEmailActions email={publicEmail} />
+                  )}
+
                   <div className="mt-6 flex flex-wrap gap-x-5 gap-y-4">
-                    {publicEmail && (
-                      <a
-                        href={`mailto:${publicEmail}?subject=${encodeURIComponent("Research Archive Inquiry")}`}
-                        className="border-b-2 border-black font-mono text-sm font-semibold hover:bg-gray-100 hover:text-black hover:underline focus-visible:bg-gray-100 focus-visible:text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"
-                        aria-label="Send an email"
-                      >
-                        Email {" ?"}
-                      </a>
-                    )}
+
 
                     {linkedInUrl && (
                       <a
