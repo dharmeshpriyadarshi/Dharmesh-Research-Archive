@@ -333,47 +333,6 @@ export const PORTFOLIO_ITEMS: Readonly<Record<ChestId, readonly PortfolioItem[]>
       ]
     },
     {
-      "id": "brackets",
-      "title": "Brackets",
-      "status": "In progress · mobile app prototype",
-      "motif": "tool",
-      "summary": "React Native / Expo mobile app prototype for creating and sharing brackets.",
-      "overview": "Brackets is an independently developed mobile application prototype. The documented work covers user authentication, bracket creation, visibility settings, a feed, spaces and creator-follow interactions. It is not represented as a completed production app.",
-      "sections": [
-        {
-          "heading": "Purpose",
-          "paragraphs": [
-            "Create and explore user-authored brackets through a mobile-first interface, including public and private visibility choices."
-          ]
-        },
-        {
-          "heading": "Implemented prototype",
-          "paragraphs": [
-            "Development records describe authentication, bracket creation, a feed, horizontal spaces and creator following. Some finer interactions, including bracket-specific following, were not verified as completed."
-          ]
-        },
-        {
-          "heading": "Engineering",
-          "paragraphs": [
-            "React Native, Expo / Expo Router, TypeScript, Supabase, PostgreSQL, row-level security and utility-class styling."
-          ]
-        },
-        {
-          "heading": "Current status",
-          "paragraphs": [
-            "In progress. Production readiness, app-store publication and all proposed features have not been confirmed."
-          ]
-        }
-      ],
-      "tags": [
-        "React Native",
-        "Expo",
-        "TypeScript",
-        "Supabase"
-      ],
-      "links": []
-    },
-    {
       "id": "ontopofspotify",
       "title": "OnTopOfSpotify",
       "status": "In progress · backend engineering",
@@ -411,6 +370,47 @@ export const PORTFOLIO_ITEMS: Readonly<Record<ChestId, readonly PortfolioItem[]>
           "url": "https://github.com/dharmeshpriyadarshi/OnTopOfSpotify"
         }
       ]
+    },
+    {
+      "id": "brackets",
+      "title": "Brackets",
+      "status": "On hold · mobile app prototype",
+      "motif": "tool",
+      "summary": "React Native / Expo mobile app prototype for creating and sharing brackets.",
+      "overview": "Brackets is an independently developed mobile application prototype. The documented work covers user authentication, bracket creation, visibility settings, a feed, spaces and creator-follow interactions. It is not represented as a completed production app.",
+      "sections": [
+        {
+          "heading": "Purpose",
+          "paragraphs": [
+            "Create and explore user-authored brackets through a mobile-first interface, including public and private visibility choices."
+          ]
+        },
+        {
+          "heading": "Implemented prototype",
+          "paragraphs": [
+            "Development records describe authentication, bracket creation, a feed, horizontal spaces and creator following. Some finer interactions, including bracket-specific following, were not verified as completed."
+          ]
+        },
+        {
+          "heading": "Engineering",
+          "paragraphs": [
+            "React Native, Expo / Expo Router, TypeScript, Supabase, PostgreSQL, row-level security and utility-class styling."
+          ]
+        },
+        {
+          "heading": "Current status",
+          "paragraphs": [
+            "Currently on hold. Production readiness, app-store publication and all proposed features have not been confirmed."
+          ]
+        }
+      ],
+      "tags": [
+        "React Native",
+        "Expo",
+        "TypeScript",
+        "Supabase"
+      ],
+      "links": []
     },
     {
       "id": "digital-twin",

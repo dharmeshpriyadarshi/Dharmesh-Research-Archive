@@ -72,8 +72,8 @@ const PROJECT_DISPLAY_ORDER: Record<string, number> = {
   "dialect-align": 2,
   "studying-redhead": 3,
   "1380": 4,
-  "brackets": 5,
-  "on-top-of-spotify": 6,
+  "on-top-of-spotify": 5,
+  "brackets": 6,
   "koshi-reach": 7,
   "aerocausal": 8,
   "aqua-sentinel": 9,
@@ -84,7 +84,8 @@ const PROJECT_STATUS_ORDER: Record<string, number> = {
   "Completed": 0,
   "Deployed": 0,
   "In Progress": 1,
-  "Planned": 2,
+  "On Hold": 2,
+  "Planned": 3,
 };
 
 const PERSONAL_PROJECT_SLUGS = new Set([
@@ -123,13 +124,21 @@ export default async function PortfolioRoot() {
     getResearchPapers(),
   ]);
 
-  const displayProjects = projects.some((project) => project.slug === "1380")
-    ? projects
-    : [...projects, PRIVATE_1380_CASE_STUDY];
+  // Brackets has been paused; the legacy API still stores "In Progress".
+  // Apply the public display status without changing the production database.
+  const displayProjects = (
+    projects.some((project) => project.slug === "1380")
+      ? projects
+      : [...projects, PRIVATE_1380_CASE_STUDY]
+  ).map((project) =>
+    project.slug === "brackets"
+      ? { ...project, status: "On Hold" }
+      : project
+  );
 
   const orderedProjects = [...displayProjects].sort((a, b) => {
-    const statusA = PROJECT_STATUS_ORDER[a.status] ?? 3;
-    const statusB = PROJECT_STATUS_ORDER[b.status] ?? 3;
+    const statusA = PROJECT_STATUS_ORDER[a.status] ?? 4;
+    const statusB = PROJECT_STATUS_ORDER[b.status] ?? 4;
 
     if (statusA !== statusB) {
       return statusA - statusB;
